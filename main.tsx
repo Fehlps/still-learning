@@ -1,12 +1,13 @@
 ﻿import {useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {House,BookOpen,Compass,MessageCircle,Menu,ChevronDown,ChevronRight,Flame,Moon,Sun,ArrowRight,Clock3,Check,X,Footprints,CalendarDays,Monitor,SlidersHorizontal,Cloud,LogOut} from 'lucide-react'
+import {House,BookOpen,Compass,MessageCircle,Menu,ChevronDown,ChevronRight,Flame,Moon,Sun,ArrowRight,Clock3,Check,X,Footprints,CalendarDays,Monitor,SlidersHorizontal,Cloud,LogOut,Sparkles} from 'lucide-react'
 import '@fontsource-variable/nunito-sans'
 import '@fontsource-variable/manrope'
 import './style.css'
 import LearningPath from './LearningPath'
 import Mission,{skills as modules,icons as exerciseIcons} from './Mission'
 import Stories from './Stories'
+import LevelTest,{levelLabels,type CefrLevel} from './LevelTest'
 import {
   applyCloudSnapshot,
   pullCloudProgress,
@@ -21,7 +22,7 @@ import {
 
 type Lang='en'|'es'
 type Log={route?:'city'|'story',title?:string,day:string,mode:number,minutes:number}
-type Course={step:number,started:boolean,minutes:number,log:Log[]}
+type Course={step:number,started:boolean,minutes:number,level?:CefrLevel,log:Log[]}
 const empty:Course={step:0,started:false,minutes:5,log:[]}
 const names={en:'Inglês',es:'Espanhol'}
 
@@ -52,6 +53,7 @@ function App(){
  const [storageError,setStorageError]=useState(false)
  const [drawerOpen,setDrawerOpen]=useState(false)
  const [inStoryChat,setInStoryChat]=useState(false)
+ const [testingLevel,setTestingLevel]=useState(false)
  const [session,setSession]=useState<AuthSession|null>(null)
  const [emailInput,setEmailInput]=useState('')
  const [authNotice,setAuthNotice]=useState('')
@@ -150,7 +152,7 @@ function App(){
  const languages=<div className="choices">{(['en','es'] as const).map(l=><button key={l} aria-pressed={lang===l} onClick={()=>{set({...db,lang:l});show('')}}><Flag lang={l}/>{names[l]}</button>)}</div>
  const week=<section className="week"><div><b>Sua semana</b><small>{streak===0?'Comece sua sequência hoje':streak+' dia'+(streak===1?'':'s')+' em sequência'}</small></div>{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((v,i)=>{let d=day(i-(new Date().getDay()+6)%7);return <div key={v} role="group" aria-current={d===date?'date':undefined} aria-label={v+', '+Number(d.slice(-2))+(active(d)?', prática concluída':'')} className={d===date?'today':''}><small>{v}</small><span className={active(d)?'hit':''}>{active(d)?<Check size={17}/>:Number(d.slice(-2))}</span></div>})}</section>
 
- return <div className="app" data-theme={theme} data-focus={mode!==null||inStoryChat?'true':undefined}>
+ return <div className="app" data-theme={theme} data-focus={mode!==null||inStoryChat||testingLevel?'true':undefined}>
  <div className="bg-scene" aria-hidden="true">
   <span className="bg-orb bg-orb-1"/>
   <span className="bg-orb bg-orb-2"/>
@@ -181,7 +183,11 @@ function App(){
 
  <main ref={main} tabIndex={-1} aria-label={title}>
   {storageError&&<p role="alert" className="storage-warning">O navegador não salvou suas alterações. Você pode continuar até fechar ou recarregar esta página.</p>}
-  {mode!==null?<Mission lang={lang} minutes={c.minutes} mode={mode} step={mode===-1?c.step:mode} onStep={step=>patch({step})} onExit={()=>play(null)} onDone={finish}/>:<>
+  {testingLevel?<LevelTest lang={lang} onExit={()=>setTestingLevel(false)} onFinish={lvl=>{
+   patch({level:lvl})
+   try{localStorage.removeItem(`still:practice-v1:${lang}:mission:0`);localStorage.removeItem(`still:practice-v1:${lang}:solo:0`)}catch{/*ignore*/}
+   setTestingLevel(false)
+  }}/>:mode!==null?<Mission lang={lang} minutes={c.minutes} mode={mode} step={mode===-1?c.step:mode} onStep={step=>patch({step})} onExit={()=>play(null)} onDone={finish}/>:<>
    {!inStoryChat&&<header>
     <span className="page-title"><img src="/still-mark.svg" width="36" height="36" alt="Still Learning"/><span>{nav[page]}</span></span>
     <div>
@@ -193,6 +199,16 @@ function App(){
 
    {page===0&&<>
     <div className="greet"><div><h1>Olá, {name.trim()||'Felipe'}!</h1><p>Vamos praticar {names[lang].toLowerCase()} hoje?</p></div><button className="plan" aria-haspopup="dialog" onClick={()=>show('Meta diária')}><Clock3 size={18}/> {c.minutes} min por dia <SlidersHorizontal size={16}/></button></div>
+    <section className="level-card" aria-label="Identificador de nível">
+     <div className="level-card-copy">
+      <span className="level-card-kicker"><Sparkles size={14}/> {c.level?'Seu nível atual':'Identificador de nível'}</span>
+      <b>{c.level?levelLabels[c.level].short:'Descubra seu nível em 6 etapas'}</b>
+      <small>{c.level?levelLabels[c.level].desc:'Personalize automaticamente seu vocabulário e as histórias com o Crux.'}</small>
+     </div>
+     <button type="button" className={`level-card-btn${c.level?' level-retake':''}`} onClick={()=>setTestingLevel(true)}>
+      {c.level?'Refazer teste':'Identificar nível'} <ArrowRight size={16}/>
+     </button>
+    </section>
     <LearningPath steps={modules} current={c.step} completed={done&&!c.started} label={missionLabel} onStart={()=>start(-1)}/>
     {week}
    </>}
@@ -211,6 +227,7 @@ function App(){
 
    {page===2&&<Stories
     missionsCompleted={missionsCompleted}
+    levelBonus={c.level?levelLabels[c.level].storiesBonus:0}
     onFocusChange={setInStoryChat}
     onStoryComplete={(_id,storyTitle)=>{
      patch({log:[{route:'story',title:`História · ${storyTitle}`,day:day(),mode:99,minutes:5},...c.log]})

@@ -95,7 +95,7 @@ const stories = selected.map((u, idx) => {
     { type: 'msg', from: 'mico', text: c0[2], pt: c0[4], focus: c0[0] },
     {
       type: 'choice',
-      prompt: `O que “${c0[0]}” significa nessa mensagem do Macaquinho?`,
+      prompt: `O que “${c0[0]}” significa nessa mensagem do Crux?`,
       options: [
         { label: c0[3], reply: `Got it! “${c0[0]}” means ${c0[3]}.`, replyPt: `Entendi! “${c0[0]}” significa ${c0[3]}.`, correct: true },
         { label: distractorA[3], reply: `Actually, “${c0[0]}” means ${c0[3]}.`, replyPt: `Na verdade, “${c0[0]}” significa ${c0[3]}.`, correct: false },

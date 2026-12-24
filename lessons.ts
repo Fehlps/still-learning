@@ -152,19 +152,32 @@ export function recordSrs(lang: Lang, word: string, rating: Rating) {
   } catch { /* Continue in memory */ }
 }
 
+function readVocabStart(lang: Lang): number {
+  try {
+    const saved = JSON.parse(localStorage.getItem('still.v1') || 'null')
+    const lvl = saved?.[lang]?.level
+    if (lvl === 'A2') return 600
+    if (lvl === 'B1') return 1200
+    if (lvl === 'B2') return 2400
+  } catch { /* ignore */ }
+  return 0
+}
+
 export function selectVocabSession(catalog: CardItem[], lang: Lang, size = 6): CardItem[] {
   const store = readSrsStore(lang)
   const now = Date.now()
+  const startAt = catalog.length > 100 ? Math.min(readVocabStart(lang), Math.max(0, catalog.length - size)) : 0
   const due: CardItem[] = []
   const fresh: CardItem[] = []
-  for (const c of catalog) {
+  for (let idx = 0; idx < catalog.length; idx++) {
+    const c = catalog[(startAt + idx) % catalog.length]
     const rec = store[c.word]
     if (!rec) fresh.push(c)
     else if (rec.nextDue <= now) due.push(c)
   }
   due.sort((a, b) => (store[a.word]?.nextDue ?? 0) - (store[b.word]?.nextDue ?? 0))
   const picked = [...due, ...fresh].slice(0, size)
-  return picked.length ? picked : catalog.slice(0, size)
+  return picked.length ? picked : catalog.slice(startAt, startAt + size)
 }
 
 function deterministicShuffle<T>(arr: T[], seed: number): T[] {

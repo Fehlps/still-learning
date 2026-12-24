@@ -45,7 +45,7 @@ const fallbackStories: Story[] = [
       { type: 'msg', from: 'mico', text: 'The students agree they have too much homework.', pt: 'Os alunos concordam que têm muita lição de casa.', focus: 'agree' },
       {
         type: 'choice',
-        prompt: 'O que “agree” significa nessa mensagem do Macaquinho?',
+        prompt: 'O que “agree” significa nessa mensagem do Crux?',
         options: [
           { label: 'concordar', reply: 'Got it! “agree” means concordar.', replyPt: 'Entendi! “agree” significa concordar.', correct: true },
           { label: 'chegar', reply: 'Actually, “agree” means concordar.', replyPt: 'Na verdade, “agree” significa concordar.', correct: false },
@@ -82,11 +82,12 @@ function nowTime() {
 
 type Props = {
   missionsCompleted: number
+  levelBonus?: number
   onStoryComplete: (storyId: number, title: string) => void
   onFocusChange?: (inChat: boolean) => void
 }
 
-export default function Stories({ missionsCompleted, onStoryComplete, onFocusChange }: Props) {
+export default function Stories({ missionsCompleted, levelBonus = 0, onStoryComplete, onFocusChange }: Props) {
   const [stories, setStories] = useState<Story[]>(cachedStories ?? fallbackStories)
   const [doneIds, setDoneIds] = useState<number[]>(readCompletedStories)
   const [filter, setFilter] = useState<'ALL' | 'A1' | 'A2' | 'B1' | 'B2'>('ALL')
@@ -112,8 +113,8 @@ export default function Stories({ missionsCompleted, onStoryComplete, onFocusCha
     return () => { mounted = false }
   }, [])
 
-  // Unlock progression: 3 starter stories + 1 per completed story + 1 per completed daily mission
-  const unlockedCount = Math.min(stories.length, 3 + doneIds.length + missionsCompleted)
+  // Unlock progression: 3 starter stories + level placement bonus + 1 per completed story + 1 per completed daily mission
+  const unlockedCount = Math.min(stories.length, 3 + levelBonus + doneIds.length + missionsCompleted)
 
   if (active) {
     return (
@@ -141,7 +142,7 @@ export default function Stories({ missionsCompleted, onStoryComplete, onFocusCha
       <div className="st-header">
         <div>
           <h1>Histórias</h1>
-          <p>Converse em inglês com o Macaquinho e desbloqueie até 100 histórias progressivas.</p>
+          <p>Converse em inglês com o Crux e desbloqueie até 100 histórias progressivas.</p>
         </div>
         <span className="st-counter">{doneIds.length} de {stories.length}</span>
       </div>
@@ -266,9 +267,9 @@ function StoryChat({ story, onBack, onDone }: { story: Story; onBack: () => void
         <button type="button" className="st-back" onClick={onBack} aria-label="Voltar para Histórias">
           <ArrowLeft size={20} />
         </button>
-        <img src="/mico.svg" alt="" className="st-avatar" width="38" height="38" />
+        <img src="/crux.png" alt="" className="st-avatar" width="38" height="38" />
         <div className="st-contact">
-          <b>Macaquinho</b>
+          <b>Crux</b>
           <small>online · {story.level} · #{story.id} {story.title}</small>
         </div>
       </div>
