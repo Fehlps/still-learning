@@ -22,7 +22,7 @@ const questionsByLang: Record<Lang, Question[]> = {
       level: 'A1',
       weight: 1,
       kind: 'vocab',
-      prompt: 'O que a palavra destacada significa nesta frase?',
+      prompt: 'O que significa “breakfast” nesta frase?',
       sentence: 'I ate eggs for breakfast.',
       options: ['café da manhã', 'almoço', 'jantar', 'sobremesa'],
       answer: 0,
