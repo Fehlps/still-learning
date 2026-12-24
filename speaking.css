@@ -1,0 +1,78 @@
+﻿.slm .slm-speaking {overflow-wrap:anywhere;text-align:left}
+.slm .slm-speak-top {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:10px}
+.slm .slm-speak-top strong {font-size:13.5px;color:var(--ink)}
+.slm .slm-speaking .slm-head {margin:0 0 22px}
+.slm .slm-speaking .slm-head h2 {margin:0 0 4px}
+.slm .slm-speaking .slm-head p {margin:0;font-size:15px}
+.slm .slm-prompt-group {display:flex;flex-direction:column;gap:10px;margin:0}
+.slm .slm-prompt-group blockquote {
+  margin:0;
+  padding:20px;
+  text-align:left;
+  justify-content:flex-start;
+  font-size:clamp(20px, 3.6vw, 24px);
+  line-height:1.35;
+  color:var(--ink);
+  background:linear-gradient(145deg, rgba(255,255,255,0.065), rgba(255,255,255,0.02));
+  border:1px solid var(--glass-border);
+  box-shadow:inset 0 1px 0 var(--glass-edge);
+  border-radius:18px;
+}
+.slm .slm-speaking .slm-model-audio {
+  width:100%;
+  margin:0;
+  padding:12px 16px;
+  min-height:46px;
+  border-radius:14px;
+  border:1px solid var(--glass-border);
+  background:linear-gradient(145deg, var(--glass-strong), var(--glass));
+  box-shadow:inset 0 1px 0 var(--glass-edge);
+  color:var(--ink);
+  font-size:14.5px;
+  font-weight:700;
+}
+.slm .slm-speaking .slm-model-audio:hover {
+  border-color:rgba(255,255,255,0.32);
+}
+.slm .slm-speak-controls {
+  display:flex;
+  flex-direction:column;
+  gap:10px;
+  margin-top:16px;
+}
+.slm .slm-full {width:100%;margin-left:0}
+.slm .slm-secondary-btn {
+  padding:13px 16px;
+  border-radius:14px;
+  border:1px solid var(--glass-border);
+  background:linear-gradient(145deg, var(--glass-strong), var(--glass));
+  box-shadow:inset 0 1px 0 var(--glass-edge);
+  color:var(--ink);
+  font-size:15px;
+  font-weight:700;
+}
+.slm .slm-secondary-btn:disabled {
+  opacity:.36;
+  cursor:not-allowed;
+  filter:none;
+}
+.slm .slm-privacy-note {
+  margin-top:18px;
+  font-size:13px;
+  line-height:1.5;
+  color:var(--muted);
+}
+.slm .slm-speaking audio {
+  margin:0 0 8px;
+  border-radius:12px;
+}
+.slm .slm-speaking ul {margin:8px 0 0;padding-left:20px}
+.slm .slm-speaking li::marker {color:var(--accent)}
+.slm .slm-speaking [role=alert] {border-left:3px solid var(--danger);padding-left:12px;color:var(--ink);margin:0 0 16px}
+.slm .slm-wave {display:flex;align-items:center;justify-content:center;gap:5px;height:48px;padding:8px 14px;border-radius:14px;background:rgba(255,255,255,0.05);border:1px solid var(--glass-border);margin:0 0 8px}
+.slm .slm-wave span {width:4px;height:100%;border-radius:999px;background:var(--accent);transform:scaleY(.16);transform-origin:center;transition:transform 70ms linear}
+.slm .slm-wave-idle span {animation:slm-wave-pulse 1.1s ease-in-out infinite;animation-delay:calc(var(--i) * 55ms)}
+@keyframes slm-wave-pulse {
+  0%,100% {transform:scaleY(.18)}
+  50% {transform:scaleY(.72)}
+}
