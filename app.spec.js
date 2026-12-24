@@ -50,3 +50,13 @@ test('frases e fala usam dois cards separados e hierarquia correta',async({page:
  await expect(p.getByRole('button',{name:/Gravar resposta/i})).toBeEnabled()
  await expect(p.getByRole('button',{name:/Verificar minha fala/i})).toBeDisabled()
 })
+test('burger menu abre configurações e aba histórias abre chat com o Macaquinho',async({page:p})=>{
+ await p.goto(url)
+ await p.getByRole('button',{name:'Abrir menu de configurações'}).click()
+ await expect(p.getByRole('dialog',{name:'Configurações'})).toBeVisible()
+ await p.getByRole('button',{name:'Fechar configurações'}).click()
+ await click(p,'Histórias')
+ await expect(p.locator('.st-card')).toHaveCount(1)
+ await p.locator('.st-card').first().click()
+ await expect(p.locator('.st-chat-bar')).toContainText('Macaquinho')
+})

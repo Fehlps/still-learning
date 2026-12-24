@@ -7,3 +7,6 @@ playwright-report/
 .vercel
 Still Learning.html
 estudos/verify-*.png
+
+.vercel
+.env*
