@@ -10,7 +10,7 @@ type Props = {
 }
 
 const stepDescriptions = [
-  'Revise palavras novas e devidas com áudio e contexto.',
+  'Revise cartões novos e devidos com áudio e contexto.',
   'Monte frases com as palavras do seu vocabulário.',
   'Ouça o modelo, grave e avalie sua pronúncia.',
 ]

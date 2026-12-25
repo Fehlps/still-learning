@@ -1,4 +1,4 @@
-import type { CefrLevel } from './LevelTest'
+import type { CefrLevel } from './lessons'
 
 export type Lang = 'en' | 'es'
 export type Log = {

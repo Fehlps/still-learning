@@ -57,6 +57,7 @@ describe('SRS schedule computation (computeNextSrs & formatSrsInterval)', () => 
       ease: 2.3,
       lastRating: 'again',
       nextDue: now + 0.01 * day,
+      lastReviewed: now,
     })
 
     const partial = computeNextSrs(undefined, 'partial', now)
@@ -66,6 +67,7 @@ describe('SRS schedule computation (computeNextSrs & formatSrsInterval)', () => 
       ease: 2.4,
       lastRating: 'partial',
       nextDue: now + 1 * day,
+      lastReviewed: now,
     })
 
     const easy = computeNextSrs(undefined, 'easy', now)
@@ -75,6 +77,7 @@ describe('SRS schedule computation (computeNextSrs & formatSrsInterval)', () => 
       ease: 2.6,
       lastRating: 'easy',
       nextDue: now + 3 * day,
+      lastReviewed: now,
     })
   })
 

@@ -9,6 +9,14 @@ function readHeader(headers, name) {
   return typeof raw === 'string' ? raw.trim() : ''
 }
 
+function extractHostname(host) {
+  try {
+    return new URL(`http://${host}`).hostname.toLowerCase()
+  } catch {
+    return ''
+  }
+}
+
 function isAllowedOrigin(req) {
   const origin = readHeader(req.headers, 'origin')
   const referer = readHeader(req.headers, 'referer')
@@ -22,13 +30,14 @@ function isAllowedOrigin(req) {
     return false
   }
 
-  if (LOCAL_HOSTS.has(parsed.hostname.toLowerCase())) return true
-
   const forwardedHost = readHeader(req.headers, 'x-forwarded-host').split(',')[0].trim()
   const requestHost = (forwardedHost || readHeader(req.headers, 'host')).toLowerCase()
   if (!requestHost) return false
 
-  return parsed.host.toLowerCase() === requestHost
+  if (parsed.host.toLowerCase() === requestHost) return true
+
+  const requestHostname = extractHostname(requestHost)
+  return LOCAL_HOSTS.has(parsed.hostname.toLowerCase()) && LOCAL_HOSTS.has(requestHostname)
 }
 
 export function createTtsHandler({ fetchImpl = fetch, timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {

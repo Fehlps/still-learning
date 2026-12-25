@@ -9,7 +9,7 @@ import LearningPath from './LearningPath'
 import Mission,{skills as modules,icons as exerciseIcons} from './Mission'
 import Stories from './Stories'
 import LevelTest,{levelLabels} from './LevelTest'
-import {clearLangSessionCaches} from './lessons'
+import {clearLangSessionCaches,missionSizesForGoal} from './lessons'
 import {
   formatGreeting,
   profileDisplayName,
@@ -36,7 +36,6 @@ import {
 
 const names={en:'Inglês',es:'Espanhol'}
 
-const hints=['Revise seis cartões','Monte e complete frases','Confira sua fala']
 const nav=['Hoje','Praticar','Histórias','Diário']
 const icons=[House,Compass,MessageCircle,BookOpen]
 
@@ -80,6 +79,7 @@ function App(){
 
  const lang:Lang='en'
  const {name}=db,c=db[lang]
+ const userId=session?.user?.id??null
  const [page,go]=useState(0),[mode,play]=useState<number|null>(null),[modal,show]=useState(''),[date,tick]=useState(day())
 
  useEffect(()=>{
@@ -145,8 +145,7 @@ function App(){
 
  // Debounced push to Supabase — strictly gated on initial pull completing for this user
  useEffect(()=>{
-  if(!session?.user||cloudReadyUserId!==session.user.id)return
-  const userId=session.user.id
+  if(!userId||cloudReadyUserId!==userId)return
   setSyncState('syncing')
   setSyncError('')
   const t=setTimeout(()=>{
@@ -161,7 +160,7 @@ function App(){
    })
   },1200)
   return ()=>clearTimeout(t)
- },[db,session,cloudReadyUserId,progressRevision])
+ },[db,userId,cloudReadyUserId,progressRevision])
 
  useEffect(()=>{const id=setInterval(()=>tick(day()),15000);return ()=>clearInterval(id)},[])
  useEffect(()=>{
@@ -302,6 +301,7 @@ function App(){
  }
 
  const missionLabel=c.started?'Continuar missão':done?'Repetir missão':'Começar missão'
+ const hints=[`Revise ${missionSizesForGoal(c.minutes).cards} cartões`,'Monte e complete frases','Confira sua fala']
  const skills=<div className="skills">{modules.map((m,i)=>{const Icon=exerciseIcons[i];return <button key={m} onClick={()=>start(i)}><span className={'tile t'+i}><Icon size={28} strokeWidth={2.25}/></span><span><b>{m}</b><small>{hints[i]}</small></span><ChevronRight size={18}/></button>})}</div>
  const plans=<div className="choices">{[5,15,20].map(n=><button key={n} aria-pressed={n===c.minutes} onClick={()=>{patch({minutes:n});show('')}}>{n} min</button>)}</div>
  const languages=<div className="choices">
@@ -357,10 +357,10 @@ function App(){
 
    {page===0&&<>
     <div className="greet"><div><h1>{formatGreeting(name)}</h1><p>Vamos praticar {names[lang].toLowerCase()} hoje?</p></div><button className="plan" aria-haspopup="dialog" onClick={()=>show('Meta diária')}><Clock3 size={18}/> {c.minutes} min por dia <SlidersHorizontal size={16}/></button></div>
-    <section className="level-card" aria-label="Identificador de nível">
+    <section className="level-card" aria-label="Teste de Nivelamento">
      <div className="level-card-copy">
-      <span className="level-card-kicker"><Sparkles size={14}/> {c.level?'Seu nível atual':'Identificador de nível'}</span>
-      <b>{c.level?levelLabels[c.level].short:'Descubra seu nível em 6 etapas'}</b>
+      <span className="level-card-kicker"><Sparkles size={14}/> {c.level?'Seu nível atual':'Teste de Nivelamento'}</span>
+      <b>{c.level?levelLabels[c.level].short:'Descubra seu nível em 6 questões'}</b>
       <small>{c.level?levelLabels[c.level].desc:'Personalize automaticamente seu vocabulário e as histórias com o Crux.'}</small>
      </div>
      <button type="button" className={`level-card-btn${c.level?' level-retake':''}`} onClick={()=>setTestingLevel(true)}>
@@ -415,7 +415,7 @@ function App(){
    </div>
 
    <div className="drawer-section">
-    <h3><Cloud size={16}/> Conta &amp; Nuvem (Supabase)</h3>
+    <h3><Cloud size={16}/> Sincronização em Nuvem (Supabase)</h3>
     {session?.user ? <div className="cloud-box">
      <div className="cloud-user">
       <b>{session.user.email}</b>

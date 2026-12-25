@@ -218,10 +218,10 @@ export default function LevelTest({ lang, onExit, onFinish }: Props) {
   if (result) {
     const info = levelLabels[result.level]
     return (
-      <section className="slm lt-root" aria-label="Resultado do identificador de nível">
+      <section className="slm lt-root" aria-label="Resultado do Teste de Nivelamento">
         <div className="slm-top">
           <button type="button" onClick={onExit}><ArrowLeft />Voltar</button>
-          <span>Identificador de nível · Concluído</span>
+          <span>Teste de Nivelamento · Concluído</span>
         </div>
         <div className="slm-shell">
           <div className="slm-card lt-result">
@@ -230,7 +230,7 @@ export default function LevelTest({ lang, onExit, onFinish }: Props) {
             <p>{info.desc}</p>
             <div className="lt-summary">
               <div><small>Pontuação</small><b>{result.score} de {result.maxScore} pts</b></div>
-              <div><small>Trilha ajustada</small><b>Vocabulário + Histórias com o Crux</b></div>
+              <div><small>Plano ajustado</small><b>Cartões + Histórias do Crux</b></div>
             </div>
           </div>
           <div className="slm-card slm-action-card">
@@ -244,10 +244,10 @@ export default function LevelTest({ lang, onExit, onFinish }: Props) {
   }
 
   return (
-    <section className="slm lt-root" aria-label="Identificador de nível">
+    <section className="slm lt-root" aria-label="Teste de Nivelamento">
       <div className="slm-top">
         <button type="button" onClick={() => { stopSpeech(); onExit() }}><ArrowLeft />Voltar</button>
-        <span>Etapa {step + 1} de {questions.length} · Nível {q.level}</span>
+        <span>Questão {step + 1} de {questions.length} · Nível {q.level}</span>
       </div>
       <div className="slm-track" aria-hidden="true">
         {questions.map((_, i) => <i key={i} className={i <= step ? 'slm-active' : ''} />)}
@@ -256,7 +256,7 @@ export default function LevelTest({ lang, onExit, onFinish }: Props) {
       <div className="slm-shell">
         <div className="slm-card lt-prompt-card">
           <div className="lt-head">
-            <span className="slm-kicker">Identificador de nível · {q.level}</span>
+            <span className="slm-kicker">Teste de Nivelamento · {q.level}</span>
             <strong>{step + 1} / {questions.length}</strong>
           </div>
           <h2>{q.prompt}</h2>
@@ -314,7 +314,7 @@ export default function LevelTest({ lang, onExit, onFinish }: Props) {
             disabled={picked === null}
             onClick={handleNext}
           >
-            {step + 1 < questions.length ? 'Próxima etapa' : 'Ver meu nível'} <ArrowRight size={18} />
+            {step + 1 < questions.length ? 'Próxima questão' : 'Ver meu nível'} <ArrowRight size={18} />
           </button>
         </div>
       </div>

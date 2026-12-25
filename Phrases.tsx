@@ -111,15 +111,19 @@ function Practice({lang, storageKey, onDone, label, kicker, tasks, offset, onInt
       <h2 tabIndex={-1} ref={title}>{pt}</h2>
       <p>{parts ? 'Complete a lacuna' : 'Monte a frase'} em {target}.</p>
       <div className="slp-line" aria-live="polite">
-        {answer.map((_,i)=><span key={i} className="slp-unit">
-          {parts?.[i] && <span lang={lang}>{parts[i]}</span>}
-          {words[i] ? <button type="button" key={words[i]} disabled={passed}
+        {answer.map((_,i)=>{
+          const isLast = i===answer.length-1
+          const trailing = isLast ? parts?.[i+1] : undefined
+          const token = words[i] ? <button type="button" key={words[i]} disabled={passed}
             aria-label={'Remover '+words[i]} aria-invalid={checked && i===mistake}
             onClick={()=>edit(words.filter((_,j)=>j!==i))}><span lang={lang}>{words[i]}</span></button>
-            : <span className="slp-gap" role="img" aria-label={'Espaço '+(i+1)}/>}
-          {i===answer.length-1 && parts?.[i+1] && <span lang={lang}>{parts[i+1]}</span>}
-          {i===answer.length-1 && punct}
-        </span>)}
+            : <span className="slp-gap" role="img" aria-label={'Espaço '+(i+1)}/>
+          return <span key={i} className="slp-unit">
+            {parts?.[i] && <span lang={lang}>{parts[i]}</span>}
+            {isLast && !trailing ? <span style={{display:'inline-flex',alignItems:'baseline',gap:2}}>{token}{punct}</span> : token}
+            {trailing && <span lang={lang}>{trailing}{punct}</span>}
+          </span>
+        })}
       </div>
     </div>
 

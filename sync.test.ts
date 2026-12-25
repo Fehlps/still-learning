@@ -187,6 +187,33 @@ describe('mergeCloudSnapshot', () => {
     expect(merged.srs_en.cloudOnly).toBeDefined()
   })
 
+  it('prefers a recent local again lapse (reps: 0, newer lastReviewed) over a stale cloud record (reps: 3, older lastReviewed)', () => {
+    const local: CloudSnapshot = {
+      profile: makeProfile(),
+      srs_en: {
+        arrive: { reps: 0, interval: 0.01, ease: 2.3, lastRating: 'again', nextDue: 10_000, lastReviewed: 9_000 },
+      },
+      srs_es: {},
+      lessons: { phrase_en: 0, phrase_es: 0, speak_en: 0, speak_es: 0 },
+      stories_done: [],
+    }
+    const cloud: CloudSnapshot = {
+      profile: makeProfile(),
+      srs_en: {
+        arrive: { reps: 3, interval: 14, ease: 2.6, lastRating: 'easy', nextDue: 99_000, lastReviewed: 4_000 },
+      },
+      srs_es: {},
+      lessons: { phrase_en: 0, phrase_es: 0, speak_en: 0, speak_es: 0 },
+      stories_done: [],
+    }
+
+    const merged = mergeCloudSnapshot(local, cloud)
+    const arrive = merged.srs_en.arrive as { reps: number; lastRating: string; lastReviewed: number }
+    expect(arrive.reps).toBe(0)
+    expect(arrive.lastRating).toBe('again')
+    expect(arrive.lastReviewed).toBe(9_000)
+  })
+
   it('preserves local profile intact when cloud profile JSON is malformed', () => {
     const localProfile = makeProfile({ name: 'LocalUser', en: { step: 1, started: true, minutes: 20, log: [] } })
     const local: CloudSnapshot = {

@@ -83,12 +83,12 @@ test('frases e fala usam dois cards separados e hierarquia correta', async ({ pa
   await expect(p.getByRole('button', { name: /Verificar minha fala/i })).toBeDisabled()
 })
 
-test('identificador de nível funciona e histórias abre chat com Crux sobre HTTP', async ({ page: p }) => {
+test('Teste de Nivelamento funciona e histórias abre chat com Crux sobre HTTP', async ({ page: p }) => {
   await p.goto('/')
   await p.getByRole('button', { name: /Identificar nível/i }).click()
-  await expect(p.getByText(/Identificador de nível · A1/i)).toBeVisible()
+  await expect(p.getByText(/Teste de Nivelamento · A1/i)).toBeVisible()
   await p.getByRole('radio', { name: /café da manhã/i }).click()
-  await p.getByRole('button', { name: /Próxima etapa/i }).click()
+  await p.getByRole('button', { name: /Próxima questão/i }).click()
   await p.getByRole('button', { name: 'Voltar' }).click()
   await click(p, 'Histórias')
   await expect(p.locator('.st-card').first()).toBeVisible()
@@ -142,4 +142,163 @@ test('menu de configurações prende e restaura foco, e layout mobile 320px não
   await p.keyboard.press('Escape')
   await expect(drawer).toHaveCount(0)
   await expect(menuBtn).toBeFocused()
+})
+
+async function solvePhrase(p) {
+  const bankButtons = p.locator('.slp-bank button')
+  const count = await bankButtons.count()
+  for (let i = 0; i < count; i++) {
+    await bankButtons.nth(i).click()
+    await p.getByRole('button', { name: 'Verificar' }).click()
+    const passed = await p.getByText('Isso mesmo!').isVisible()
+    if (passed) return
+    await p.getByRole('button', { name: 'Refazer a partir daqui' }).click()
+  }
+  throw new Error('Could not solve phrase from word bank')
+}
+
+test('conclusão completa da Missão Diária em 3 etapas com Fala sem microfone, registro no Diário e estado de repetição', async ({ page: p }) => {
+  await p.goto('/')
+
+  // Etapa 1: Vocabulário (4 cartões na meta padrão de 5 min)
+  await p.getByRole('button', { name: /Vocabulário: Começar missão/i }).click()
+  await expect(p.locator('.sl-cards-head')).toContainText('0 de 4')
+  await cards(p, 4)
+  await click(p, 'Continuar')
+  await step(p, 1)
+
+  // Etapa 2: Frases (2 frases na meta padrão de 5 min)
+  await p.getByRole('button', { name: /Frases: Continuar missão/i }).click()
+  await expect(p.locator('.slp-head')).toContainText('Frase 1 de 2')
+  await solvePhrase(p)
+  await p.getByRole('button', { name: 'Próxima frase' }).click()
+  await expect(p.locator('.slp-head')).toContainText('Frase 2 de 2')
+  await solvePhrase(p)
+  await click(p, 'Continuar')
+  await step(p, 2)
+
+  // Etapa 3: Fala (2 frases com fallback sem microfone)
+  await p.getByRole('button', { name: /Fala: Continuar missão/i }).click()
+  for (let i = 1; i <= 2; i++) {
+    await expect(p.locator('.slm-speak-top')).toContainText(`Frase ${i} de 2`)
+    await p.getByRole('button', { name: 'Praticar sem microfone' }).click()
+    await expect(p.locator('.slm-nomic-box')).toBeVisible()
+    await p.getByRole('button', { name: 'Ouvi e repeti em voz alta' }).click()
+  }
+
+  // Diálogo de missão concluída -> abrir Diário e conferir registro
+  await expect(p.getByRole('heading', { name: 'Missão concluída!' })).toBeVisible()
+  await p.getByRole('button', { name: 'Abrir diário', exact: true }).click()
+  await expect(p.locator('.entry').first()).toContainText('Missão diária')
+
+  // Voltar para Hoje -> confirmar trilha concluída e cartão 0 ativo para repetir
+  await click(p, 'Hoje')
+  await expect(p.locator('#trail-title')).toHaveText('Missão concluída')
+  await expect(p.locator('.trail-badge')).toHaveText('3 de 3')
+  const firstItem = p.locator('.trail-deck li').first()
+  await expect(firstItem).toHaveClass(/active/)
+  await expect(firstItem).toContainText('Pronta para repetir')
+  await expect(p.getByRole('button', { name: /Vocabulário: Repetir missão/i })).toBeEnabled()
+})
+
+test('Teste de Nivelamento completo em 6 questões oculta texto no áudio e aplica nível CEFR', async ({ page: p }) => {
+  await p.goto('/')
+  await p.getByRole('button', { name: /Identificar nível/i }).click()
+
+  // Questão 1 (A1 vocab)
+  await expect(p.getByText(/Teste de Nivelamento · A1/i)).toBeVisible()
+  await p.getByRole('radio', { name: 'café da manhã' }).click()
+  await p.getByRole('button', { name: /Próxima questão/i }).click()
+
+  // Questão 2 (A1 grammar)
+  await p.getByRole('radio', { name: 'wants', exact: true }).click()
+  await p.getByRole('button', { name: /Próxima questão/i }).click()
+
+  // Questão 3 (A2 audio) — texto da frase deve permanecer oculto
+  await expect(p.getByText(/Compreensão auditiva/i)).toBeVisible()
+  await expect(p.locator('.lt-prompt-card blockquote')).toHaveCount(0)
+  await expect(p.locator('.lt-prompt-card')).not.toContainText('We decided to take the train instead of driving.')
+  await p.getByRole('radio', { name: /Decidimos pegar o trem em vez de dirigir/i }).click()
+  await p.getByRole('button', { name: /Próxima questão/i }).click()
+
+  // Questão 4 (B1 vocab)
+  await p.getByRole('radio', { name: 'Even though' }).click()
+  await p.getByRole('button', { name: /Próxima questão/i }).click()
+
+  // Questão 5 (B1 grammar)
+  await p.getByRole('radio', { name: 'had had', exact: true }).click()
+  await p.getByRole('button', { name: /Próxima questão/i }).click()
+
+  // Questão 6 (B2 audio) — texto da frase deve permanecer oculto
+  await expect(p.getByText(/Compreensão auditiva/i)).toBeVisible()
+  await expect(p.locator('.lt-prompt-card blockquote')).toHaveCount(0)
+  await expect(p.locator('.lt-prompt-card')).not.toContainText('Despite initial skepticism')
+  await p.getByRole('radio', { name: /Apesar da desconfiança inicial/i }).click()
+  await p.getByRole('button', { name: /Ver meu nível/i }).click()
+
+  // Resultado B2 e aplicação na Home
+  await expect(p.locator('.lt-result')).toContainText('B2 · Avançado')
+  await p.getByRole('button', { name: /Aplicar nível B2 e começar/i }).click()
+  await expect(p.locator('.level-card')).toContainText('B2 · Avançado')
+  await expect(p.getByRole('button', { name: /Refazer teste/i })).toBeVisible()
+})
+
+test('Histórias do Crux filtra 24 histórias por nível, alterna tradução e marca conclusão', async ({ page: p }) => {
+  await p.goto('/')
+  await click(p, 'Histórias')
+
+  const allTab = p.getByRole('button', { name: 'Todos (24)', exact: true })
+  await expect(allTab).toBeVisible()
+  await expect(allTab).toHaveAttribute('aria-pressed', 'true')
+  await expect(p.locator('.st-card')).toHaveCount(24)
+
+  for (const lvl of ['A1', 'A2', 'B1', 'B2']) {
+    const tab = p.getByRole('button', { name: lvl, exact: true })
+    await tab.click()
+    await expect(tab).toHaveAttribute('aria-pressed', 'true')
+    await expect(p.locator('.st-card').first()).toContainText(lvl)
+  }
+
+  await allTab.click()
+  await expect(allTab).toHaveAttribute('aria-pressed', 'true')
+
+  // Abrir História #1 (Morning Coffee)
+  await p.locator('.st-card').first().click()
+  await expect(p.locator('.st-chat-bar')).toContainText('Crux')
+
+  // Alternar tradução em português e verificar aria-expanded
+  const firstBubble = p.locator('.st-bubble-body').first()
+  await expect(firstBubble).toHaveAttribute('aria-expanded', 'false')
+  await firstBubble.click()
+  await expect(firstBubble).toHaveAttribute('aria-expanded', 'true')
+  await expect(firstBubble.locator('.st-pt')).toBeVisible()
+  await firstBubble.click()
+  await expect(firstBubble).toHaveAttribute('aria-expanded', 'false')
+
+  // Concluir a conversa
+  await p.getByRole('button', { name: 'Continuar conversa' }).click()
+  await p.getByRole('button', { name: 'Continuar conversa' }).click()
+  await p.getByRole('button', { name: 'A hot coffee with milk, please.' }).click()
+  await p.getByRole('button', { name: 'Continuar conversa' }).click()
+  await p.getByRole('button', { name: 'Yes, a warm croissant sounds great. Thank you!' }).click()
+  await p.getByRole('button', { name: 'Concluir história e desbloquear próxima' }).click()
+
+  // Verificar conclusão marcada no catálogo
+  await expect(p.locator('.st-counter')).toHaveText('1 de 24')
+  await expect(p.locator('.st-card').first()).toHaveClass(/st-done/)
+})
+
+test('Meta Diária de 15 min no Menu escala Vocabulário da Missão Diária para 6 cartões', async ({ page: p }) => {
+  await p.goto('/')
+  await expect(p.locator('.plan')).toContainText('5 min por dia')
+
+  await p.getByRole('button', { name: 'Abrir menu de configurações' }).click()
+  const drawer = p.getByRole('dialog', { name: 'Configurações' })
+  await drawer.getByRole('button', { name: '15 min', exact: true }).click()
+  await p.getByRole('button', { name: 'Fechar configurações' }).click()
+
+  await expect(p.locator('.plan')).toContainText('15 min por dia')
+  await p.getByRole('button', { name: /Vocabulário: Começar missão/i }).click()
+  await expect(p.locator('.slm-top')).toContainText('Meta de 15 min')
+  await expect(p.locator('.sl-cards-head')).toContainText('0 de 6')
 })

@@ -1,6 +1,6 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import { readProfile, type Course, type Log, type Profile } from './profile'
-import type { CefrLevel } from './LevelTest'
+import type { CefrLevel } from './lessons'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
@@ -149,8 +149,8 @@ function pickBetterSrsEntry(localEntry: unknown, cloudEntry: unknown): unknown {
 
   const localReviewed = finiteNumber(localObj.lastReviewed)
   const cloudReviewed = finiteNumber(cloudObj.lastReviewed)
-  if (localReviewed !== null && cloudReviewed !== null && localReviewed !== cloudReviewed) {
-    return localReviewed > cloudReviewed ? localObj : cloudObj
+  if (localReviewed !== cloudReviewed) {
+    return (localReviewed ?? -1) > (cloudReviewed ?? -1) ? localObj : cloudObj
   }
 
   const localReps = finiteNumber(localObj.reps) ?? 0
@@ -159,14 +159,10 @@ function pickBetterSrsEntry(localEntry: unknown, cloudEntry: unknown): unknown {
     return localReps > cloudReps ? localObj : cloudObj
   }
 
-  const localDue = finiteNumber(localObj.nextDue) ?? finiteNumber(localObj.due) ?? 0
-  const cloudDue = finiteNumber(cloudObj.nextDue) ?? finiteNumber(cloudObj.due) ?? 0
+  const localDue = finiteNumber(localObj.nextDue) ?? 0
+  const cloudDue = finiteNumber(cloudObj.nextDue) ?? 0
   if (localDue !== cloudDue) {
     return localDue > cloudDue ? localObj : cloudObj
-  }
-
-  if (localReviewed !== cloudReviewed) {
-    return (localReviewed ?? 0) > (cloudReviewed ?? 0) ? localObj : cloudObj
   }
 
   return localObj

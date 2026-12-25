@@ -67,6 +67,29 @@ describe('/api/tts contract', () => {
     expect(fetchMock).not.toHaveBeenCalled()
   })
 
+  it('rejects localhost Origin against a production Host with 403 Forbidden', async () => {
+    const fetchMock = vi.fn()
+    const handler = createTtsHandler({ fetchImpl: fetchMock as unknown as typeof fetch })
+    const res = createMockRes()
+
+    await handler(
+      {
+        method: 'GET',
+        url: '/api/tts?q=hello',
+        headers: {
+          host: 'still-learning-gamma.vercel.app',
+          origin: 'http://localhost:5173',
+        },
+      },
+      res,
+    )
+
+    expect(res.statusCode).toBe(403)
+    expect(res.headers['x-content-type-options']).toBe('nosniff')
+    expect(res.headers['cache-control']).toBe('no-store')
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
   it('allows same-origin and localhost dev requests', async () => {
     const fetchMock = vi.fn(async () => makeAudioResponse())
     const handler = createTtsHandler({ fetchImpl: fetchMock as unknown as typeof fetch })

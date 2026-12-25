@@ -64,6 +64,7 @@ export type SrsRecord = {
   ease: number
   lastRating: Rating
   nextDue: number
+  lastReviewed?: number
 }
 
 type Anki4000Data = {
@@ -187,7 +188,7 @@ export function computeNextSrs(prev: SrsRecord | undefined, rating: Rating, now 
     interval = reps === 1 ? 3 : Math.max(3, Math.round(interval * ease))
     ease = Math.min(3.0, Number((ease + 0.1).toFixed(4)))
   }
-  return { reps, interval, ease, lastRating: rating, nextDue: now + interval * day }
+  return { reps, interval, ease, lastRating: rating, nextDue: now + interval * day, lastReviewed: now }
 }
 
 export function formatSrsInterval(days: number): string {
