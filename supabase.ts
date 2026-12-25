@@ -79,7 +79,7 @@ export function applyCloudSnapshot(snap: CloudSnapshot) {
 export async function pullCloudProgress(userId: string): Promise<CloudSnapshot | null> {
   if (!supabase) return null
   const { data, error } = await supabase
-    .from('user_progress')
+    .from('still_learning_progress')
     .select('profile, srs_en, srs_es, lessons, stories_done, updated_at')
     .eq('user_id', userId)
     .maybeSingle()
@@ -89,7 +89,7 @@ export async function pullCloudProgress(userId: string): Promise<CloudSnapshot |
 
 export async function pushCloudProgress(userId: string, snapshot: CloudSnapshot): Promise<boolean> {
   if (!supabase) return false
-  const { error } = await supabase.from('user_progress').upsert(
+  const { error } = await supabase.from('still_learning_progress').upsert(
     {
       user_id: userId,
       profile: snapshot.profile,
