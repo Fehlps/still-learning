@@ -1,10 +1,11 @@
 ﻿import {StrictMode,useCallback,useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {House,BookOpen,Compass,MessageCircle,Menu,ChevronDown,ChevronRight,Flame,ArrowRight,Clock3,Check,X,Footprints,CalendarDays,SlidersHorizontal,Cloud,LogOut,Sparkles,RefreshCw,Trash2,AlertTriangle} from 'lucide-react'
+import {House,BookOpen,Compass,MessageCircle,Menu,ChevronDown,ChevronRight,Flame,ArrowRight,Clock3,Check,X,Footprints,CalendarDays,SlidersHorizontal,Cloud,LogOut,Sparkles,RefreshCw,Trash2,AlertTriangle,Download} from 'lucide-react'
 import '@fontsource-variable/nunito-sans'
 import '@fontsource-variable/manrope'
 import './style.css'
 import ErrorBoundary from './ErrorBoundary'
+import {InstallBanner,InstallGuideModal,usePwaInstall} from './InstallPrompt'
 import LearningPath from './LearningPath'
 import Mission,{skills as modules,icons as exerciseIcons} from './Mission'
 import Stories from './Stories'
@@ -66,6 +67,7 @@ function App(){
  const [deleteConfirm,setDeleteConfirm]=useState(false)
  const [deletingCloud,setDeletingCloud]=useState(false)
  const [deleteError,setDeleteError]=useState('')
+ const pwa=usePwaInstall()
 
  const main=useRef<HTMLElement>(null)
  const dialog=useRef<HTMLDialogElement>(null)
@@ -357,6 +359,7 @@ function App(){
 
    {page===0&&<>
     <div className="greet"><div><h1>{formatGreeting(name)}</h1><p>Vamos praticar {names[lang].toLowerCase()} hoje?</p></div><button className="plan" aria-haspopup="dialog" onClick={()=>show('Meta diária')}><Clock3 size={18}/> {c.minutes} min por dia <SlidersHorizontal size={16}/></button></div>
+    {pwa.showHomeBanner&&<InstallBanner platform={pwa.platform} onInstall={()=>{void pwa.triggerInstall()}} onDismiss={pwa.dismiss}/>}
     <section className="level-card" aria-label="Teste de Nivelamento">
      <div className="level-card-copy">
       <span className="level-card-kicker"><Sparkles size={14}/> {c.level?'Seu nível atual':'Teste de Nivelamento'}</span>
@@ -462,8 +465,17 @@ function App(){
     <h3>Meta diária</h3>
     {plans}
    </div>
+
+   {!pwa.installed&&<div className="drawer-section">
+    <h3>Aplicativo no celular</h3>
+    <button type="button" className="ghost-btn install-menu-btn" onClick={()=>{setDrawerOpen(false);void pwa.triggerInstall()}}>
+     <Download size={16}/> {pwa.platform==='ios'?'Instalar no iPhone / iPad':'Instalar aplicativo (Android / iOS)'}
+    </button>
+   </div>}
   </section>
  </div>}
+
+ {pwa.guideOpen&&<InstallGuideModal platform={pwa.platform} onClose={()=>pwa.setGuideOpen(false)}/>}
 
  <dialog
   aria-labelledby="dialog-title"
@@ -491,3 +503,9 @@ createRoot(document.getElementById('root')!).render(
   </ErrorBoundary>
  </StrictMode>
 )
+
+if('serviceWorker' in navigator){
+ window.addEventListener('load',()=>{
+  navigator.serviceWorker.register('/sw.js').catch(()=>{})
+ })
+}
