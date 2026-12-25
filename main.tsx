@@ -1,15 +1,29 @@
-﻿import {useState,useEffect,useRef} from 'react'
+﻿import {StrictMode,useCallback,useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {House,BookOpen,Compass,MessageCircle,Menu,ChevronDown,ChevronRight,Flame,Moon,Sun,ArrowRight,Clock3,Check,X,Footprints,CalendarDays,Monitor,SlidersHorizontal,Cloud,LogOut,Sparkles} from 'lucide-react'
+import {House,BookOpen,Compass,MessageCircle,Menu,ChevronDown,ChevronRight,Flame,ArrowRight,Clock3,Check,X,Footprints,CalendarDays,SlidersHorizontal,Cloud,LogOut,Sparkles,RefreshCw,Trash2,AlertTriangle} from 'lucide-react'
 import '@fontsource-variable/nunito-sans'
 import '@fontsource-variable/manrope'
 import './style.css'
+import ErrorBoundary from './ErrorBoundary'
 import LearningPath from './LearningPath'
 import Mission,{skills as modules,icons as exerciseIcons} from './Mission'
 import Stories from './Stories'
-import LevelTest,{levelLabels,type CefrLevel} from './LevelTest'
+import LevelTest,{levelLabels} from './LevelTest'
+import {clearLangSessionCaches,missionSizesForGoal} from './lessons'
+import {
+  formatGreeting,
+  profileDisplayName,
+  profileInitial,
+  readProfile,
+  type Course,
+  type Lang,
+  type Profile,
+} from './profile'
 import {
   applyCloudSnapshot,
+  deleteCloudProgress,
+  mergeCloudSnapshot,
+  parseAuthCallbackError,
   pullCloudProgress,
   pushCloudProgress,
   readLocalSnapshot,
@@ -20,103 +34,184 @@ import {
   type AuthSession,
 } from './supabase'
 
-type Lang='en'|'es'
-type Log={route?:'city'|'story',title?:string,day:string,mode:number,minutes:number}
-type Course={step:number,started:boolean,minutes:number,level?:CefrLevel,log:Log[]}
-const empty:Course={step:0,started:false,minutes:5,log:[]}
 const names={en:'Inglês',es:'Espanhol'}
 
-const hints=['Revise seis cartões','Monte e complete frases','Confira sua fala']
 const nav=['Hoje','Praticar','Histórias','Diário']
 const icons=[House,Compass,MessageCircle,BookOpen]
 
+const FOCUSABLE_SELECTOR='button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+
 function day(n=0){const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE')}
 function Flag({lang}:{lang:Lang}){return <span className={'flag '+lang} aria-hidden>{lang==='en'?'✦✦✦':''}</span>}
-type Profile={lang:Lang,name:string,theme:string,en:Course,es:Course}
 
-function readProfile():Profile{
- const initial:Profile={lang:'en',name:'Felipe',theme:'Escuro',en:empty,es:empty}
- try{
-  const saved=JSON.parse(localStorage.getItem('still.v1')||'null')
-  if(!saved || !['en','es'].includes(saved.lang) || typeof saved.name!=='string')return initial
-  if(![saved.en,saved.es].every(c=>Array.isArray(c?.log)&&[0,1,2].includes(c.step)))return initial
-  if(!saved.cityVersion){
-   if(saved.theme==='Sistema')saved.theme='Escuro'
-   for(const course of [saved.en,saved.es]){course.started=false;course.step=0}
-  }
-  return saved
- }catch{return initial}
+function loadSavedProfile():Profile{
+ try{return readProfile(localStorage.getItem('still.v1'))}
+ catch{return readProfile(null)}
 }
 
 function App(){
- const [db,set]=useState(readProfile)
+ const [db,set]=useState(loadSavedProfile)
  const [storageError,setStorageError]=useState(false)
  const [drawerOpen,setDrawerOpen]=useState(false)
  const [inStoryChat,setInStoryChat]=useState(false)
  const [testingLevel,setTestingLevel]=useState(false)
  const [session,setSession]=useState<AuthSession|null>(null)
+ const [cloudReadyUserId,setCloudReadyUserId]=useState<string|null>(null)
+ const [progressRevision,setProgressRevision]=useState(0)
  const [emailInput,setEmailInput]=useState('')
+ const [sendingMagicLink,setSendingMagicLink]=useState(false)
  const [authNotice,setAuthNotice]=useState('')
- const [syncState,setSyncState]=useState<'idle'|'syncing'|'synced'>('idle')
+ const [syncState,setSyncState]=useState<'idle'|'syncing'|'synced'|'error'>('idle')
+ const [syncError,setSyncError]=useState('')
+ const [deleteConfirm,setDeleteConfirm]=useState(false)
+ const [deletingCloud,setDeletingCloud]=useState(false)
+ const [deleteError,setDeleteError]=useState('')
+
  const main=useRef<HTMLElement>(null)
- const {lang,theme,name}=db,c=db[lang]
- const [page,go]=useState(0),[mode,play]=useState<number|null>(null),[modal,show]=useState(''),[date,tick]=useState(day())
  const dialog=useRef<HTMLDialogElement>(null)
+ const drawerRef=useRef<HTMLElement>(null)
+ const menuTriggerRef=useRef<HTMLButtonElement>(null)
+ const lastFocusedRef=useRef<HTMLElement|null>(null)
+ const dbRef=useRef(db)
+ dbRef.current=db
+ const hydratedUserIdRef=useRef<string|null>(null)
+ const pullInFlightRef=useRef<string|null>(null)
+
+ const lang:Lang='en'
+ const {name}=db,c=db[lang]
+ const userId=session?.user?.id??null
+ const [page,go]=useState(0),[mode,play]=useState<number|null>(null),[modal,show]=useState(''),[date,tick]=useState(day())
 
  useEffect(()=>{
-  try{localStorage.setItem('still.v1',JSON.stringify({...db,cityVersion:1}));setStorageError(false)}
+  try{localStorage.setItem('still.v1',JSON.stringify({...db,lang:'en',theme:'Escuro',cityVersion:1}));setStorageError(false)}
   catch{setStorageError(true)}
  },[db])
 
- // Supabase auth listener + initial pull
+ // Surface expired/invalid Magic Link callback errors from URL hash or query
+ useEffect(()=>{
+  const callbackErr=parseAuthCallbackError(window.location.search,window.location.hash)
+  if(callbackErr){
+   setAuthNotice(callbackErr)
+   setDrawerOpen(true)
+   try{window.history.replaceState({},document.title,window.location.pathname)}catch{/* ignore */}
+  }
+ },[])
+
+ // Subscribe to SRS reviews and completed Histórias do Crux to schedule cloud push
+ useEffect(()=>{
+  const onProgressChanged=()=>setProgressRevision(n=>n+1)
+  window.addEventListener('still:progress-changed',onProgressChanged)
+  return ()=>window.removeEventListener('still:progress-changed',onProgressChanged)
+ },[])
+
+ const hydrateUser=useCallback(async(userId:string,force=false)=>{
+  if(!force&&(hydratedUserIdRef.current===userId||pullInFlightRef.current===userId))return
+  pullInFlightRef.current=userId
+  setSyncState('syncing')
+  setSyncError('')
+  const res=await pullCloudProgress(userId)
+  if(pullInFlightRef.current===userId)pullInFlightRef.current=null
+  if(!res.ok){
+   setSyncState('error')
+   setSyncError(res.error||'Não foi possível carregar seu progresso da nuvem.')
+   return
+  }
+  const merged=mergeCloudSnapshot(readLocalSnapshot(dbRef.current),res.data)
+  applyCloudSnapshot(merged)
+  set(merged.profile)
+  hydratedUserIdRef.current=userId
+  setCloudReadyUserId(userId)
+  setSyncState('synced')
+  setSyncError('')
+ },[])
+
+ // Single deduplicated Supabase auth listener (onAuthStateChange emits INITIAL_SESSION)
  useEffect(()=>{
   if(!supabase)return
-  supabase.auth.getSession().then(({data})=>{
-   setSession(data.session)
-   if(data.session?.user){
-    pullCloudProgress(data.session.user.id).then(snap=>{
-     if(snap){
-      applyCloudSnapshot(snap)
-      if(snap.profile && typeof snap.profile==='object')set(prev=>({...prev,...(snap.profile as Partial<Profile>)}))
-      setSyncState('synced')
-     }
-    })
-   }
-  })
   const {data:sub}=supabase.auth.onAuthStateChange((_ev,nextSession)=>{
    setSession(nextSession)
    if(nextSession?.user){
-    pullCloudProgress(nextSession.user.id).then(snap=>{
-     if(snap){
-      applyCloudSnapshot(snap)
-      if(snap.profile && typeof snap.profile==='object')set(prev=>({...prev,...(snap.profile as Partial<Profile>)}))
-     }
-     setSyncState('synced')
-    })
+    void hydrateUser(nextSession.user.id)
+   }else{
+    hydratedUserIdRef.current=null
+    pullInFlightRef.current=null
+    setCloudReadyUserId(null)
+    setSyncState('idle')
+    setSyncError('')
    }
   })
   return ()=>sub.subscription.unsubscribe()
- },[])
+ },[hydrateUser])
 
- // Debounced push to Supabase whenever profile/progress updates
+ // Debounced push to Supabase — strictly gated on initial pull completing for this user
  useEffect(()=>{
-  if(!session?.user)return
+  if(!userId||cloudReadyUserId!==userId)return
   setSyncState('syncing')
+  setSyncError('')
   const t=setTimeout(()=>{
-   pushCloudProgress(session.user.id,readLocalSnapshot(db)).then(ok=>{
-    setSyncState(ok?'synced':'idle')
+   pushCloudProgress(userId,readLocalSnapshot(dbRef.current)).then(res=>{
+    if(res.ok){
+     setSyncState('synced')
+     setSyncError('')
+    }else{
+     setSyncState('error')
+     setSyncError(res.error||'Não foi possível salvar seu progresso na nuvem.')
+    }
    })
   },1200)
   return ()=>clearTimeout(t)
- },[db,session])
+ },[db,userId,cloudReadyUserId,progressRevision])
 
  useEffect(()=>{const id=setInterval(()=>tick(day()),15000);return ()=>clearInterval(id)},[])
- useEffect(()=>{if(modal)dialog.current?.showModal();else dialog.current?.close()},[modal])
+ useEffect(()=>{
+  const el=dialog.current
+  if(!el)return
+  if(modal&&!el.open)el.showModal()
+  else if(!modal&&el.open)el.close()
+ },[modal])
+
+ // Accessible Settings Menu modal: scroll lock, initial focus, Tab focus trap, Esc close, focus restore
  useEffect(()=>{
   if(!drawerOpen)return
-  const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setDrawerOpen(false)}
+  lastFocusedRef.current=document.activeElement instanceof HTMLElement?document.activeElement:null
+  const prevOverflow=document.body.style.overflow
+  document.body.style.overflow='hidden'
+
+  const container=drawerRef.current
+  const focusables=container?Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)):[]
+  ;(focusables[0]??container)?.focus()
+
+  const onKey=(e:KeyboardEvent)=>{
+   if(e.key==='Escape'){
+    e.preventDefault()
+    setDrawerOpen(false)
+    return
+   }
+   if(e.key!=='Tab'||!container)return
+   const items=Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+   if(items.length===0)return
+   const first=items[0],last=items[items.length-1]
+   if(e.shiftKey){
+    if(document.activeElement===first||!container.contains(document.activeElement)){
+     e.preventDefault()
+     last.focus()
+    }
+   }else{
+    if(document.activeElement===last||!container.contains(document.activeElement)){
+     e.preventDefault()
+     first.focus()
+    }
+   }
+  }
   window.addEventListener('keydown',onKey)
-  return ()=>window.removeEventListener('keydown',onKey)
+  return ()=>{
+   window.removeEventListener('keydown',onKey)
+   document.body.style.overflow=prevOverflow
+   setDeleteConfirm(false)
+   setDeleteError('')
+   const target=lastFocusedRef.current&&lastFocusedRef.current.isConnected?lastFocusedRef.current:menuTriggerRef.current
+   target?.focus()
+  }
  },[drawerOpen])
 
  const title=mode===null?nav[page]:modules[mode===-1?c.step:mode]
@@ -140,19 +235,82 @@ function App(){
 
  async function handleMagicLink(e:React.FormEvent){
   e.preventDefault()
-  if(!emailInput.trim())return
+  if(sendingMagicLink||!emailInput.trim())return
+  setSendingMagicLink(true)
   setAuthNotice('Enviando link de acesso…')
-  const {error}=await sendMagicLink(emailInput)
-  setAuthNotice(error?`Erro: ${error}`:'Link enviado! Confira seu e-mail para conectar sua conta.')
+  try{
+   const {error}=await sendMagicLink(emailInput)
+   setAuthNotice(error?`Erro: ${error}`:'Link enviado! Confira seu e-mail para conectar sua conta.')
+  }finally{
+   setSendingMagicLink(false)
+  }
+ }
+
+ async function handleRetrySync(){
+  if(!session?.user)return
+  if(cloudReadyUserId!==session.user.id){
+   await hydrateUser(session.user.id,true)
+   return
+  }
+  setSyncState('syncing')
+  setSyncError('')
+  const res=await pushCloudProgress(session.user.id,readLocalSnapshot(dbRef.current))
+  if(res.ok){
+   setSyncState('synced')
+   setSyncError('')
+  }else{
+   setSyncState('error')
+   setSyncError(res.error||'Não foi possível salvar seu progresso na nuvem.')
+  }
+ }
+
+ async function handleSignOut(){
+  const fresh=await signOutCloud()
+  hydratedUserIdRef.current=null
+  pullInFlightRef.current=null
+  setCloudReadyUserId(null)
+  setSession(null)
+  setSyncState('idle')
+  setSyncError('')
+  setDeleteConfirm(false)
+  setDeleteError('')
+  set(fresh)
+ }
+
+ async function handleDeleteCloudData(){
+  if(!session?.user||deletingCloud)return
+  setDeletingCloud(true)
+  setDeleteError('')
+  const res=await deleteCloudProgress(session.user.id)
+  if(!res.ok){
+   setDeleteError(res.error||'Não foi possível excluir seus dados da nuvem.')
+   setDeletingCloud(false)
+   return
+  }
+  const fresh=await signOutCloud()
+  hydratedUserIdRef.current=null
+  pullInFlightRef.current=null
+  setCloudReadyUserId(null)
+  setSession(null)
+  setSyncState('idle')
+  setSyncError('')
+  setDeleteConfirm(false)
+  setDeletingCloud(false)
+  setAuthNotice('Seus dados da nuvem e deste dispositivo foram excluídos.')
+  set(fresh)
  }
 
  const missionLabel=c.started?'Continuar missão':done?'Repetir missão':'Começar missão'
+ const hints=[`Revise ${missionSizesForGoal(c.minutes).cards} cartões`,'Monte e complete frases','Confira sua fala']
  const skills=<div className="skills">{modules.map((m,i)=>{const Icon=exerciseIcons[i];return <button key={m} onClick={()=>start(i)}><span className={'tile t'+i}><Icon size={28} strokeWidth={2.25}/></span><span><b>{m}</b><small>{hints[i]}</small></span><ChevronRight size={18}/></button>})}</div>
  const plans=<div className="choices">{[5,15,20].map(n=><button key={n} aria-pressed={n===c.minutes} onClick={()=>{patch({minutes:n});show('')}}>{n} min</button>)}</div>
- const languages=<div className="choices">{(['en','es'] as const).map(l=><button key={l} aria-pressed={lang===l} onClick={()=>{set({...db,lang:l});show('')}}><Flag lang={l}/>{names[l]}</button>)}</div>
+ const languages=<div className="choices">
+  <button key="en" type="button" aria-pressed={true} onClick={()=>show('')}><Flag lang="en"/>{names.en}</button>
+  <button key="es" type="button" disabled aria-disabled="true" title="Disponível na v1.1"><Flag lang="es"/>Espanhol <span className="soon-tag">Em breve</span></button>
+ </div>
  const week=<section className="week"><div><b>Sua semana</b><small>{streak===0?'Comece sua sequência hoje':streak+' dia'+(streak===1?'':'s')+' em sequência'}</small></div>{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((v,i)=>{let d=day(i-(new Date().getDay()+6)%7);return <div key={v} role="group" aria-current={d===date?'date':undefined} aria-label={v+', '+Number(d.slice(-2))+(active(d)?', prática concluída':'')} className={d===date?'today':''}><small>{v}</small><span className={active(d)?'hit':''}>{active(d)?<Check size={17}/>:Number(d.slice(-2))}</span></div>})}</section>
 
- return <div className="app" data-theme={theme} data-focus={mode!==null||inStoryChat||testingLevel?'true':undefined}>
+ return <div className="app" data-theme="Escuro" data-focus={mode!==null||inStoryChat||testingLevel?'true':undefined}>
  <div className="bg-scene" aria-hidden="true">
   <span className="bg-orb bg-orb-1"/>
   <span className="bg-orb bg-orb-2"/>
@@ -178,31 +336,31 @@ function App(){
  <aside>
   <div className="brand"><img src="/still-mark.svg" width="45" height="45" alt=""/>Still Learning</div>
   <nav aria-label="Principal">{nav.map((label,i)=>{const I=icons[i];return <button key={label} aria-current={i===page?'page':undefined} onClick={()=>{go(i);play(null)}}><I size={22}/>{label}</button>})}</nav>
-  <button className="profile" onClick={()=>setDrawerOpen(true)}><strong>{name.trim().charAt(0).toUpperCase()||'F'}</strong><div><b>{name.trim()||'Felipe'}</b><small>Configurações</small></div><ChevronRight size={17}/></button>
+  <button className="profile" onClick={()=>setDrawerOpen(true)}><strong>{profileInitial(name)}</strong><div><b>{profileDisplayName(name)}</b><small>Configurações</small></div><ChevronRight size={17}/></button>
  </aside>
 
  <main ref={main} tabIndex={-1} aria-label={title}>
   {storageError&&<p role="alert" className="storage-warning">O navegador não salvou suas alterações. Você pode continuar até fechar ou recarregar esta página.</p>}
   {testingLevel?<LevelTest lang={lang} onExit={()=>setTestingLevel(false)} onFinish={lvl=>{
    patch({level:lvl})
-   try{localStorage.removeItem(`still:practice-v1:${lang}:mission:0`);localStorage.removeItem(`still:practice-v1:${lang}:solo:0`)}catch{/*ignore*/}
+   clearLangSessionCaches(lang)
    setTestingLevel(false)
   }}/>:mode!==null?<Mission lang={lang} minutes={c.minutes} mode={mode} step={mode===-1?c.step:mode} onStep={step=>patch({step})} onExit={()=>play(null)} onDone={finish}/>:<>
    {!inStoryChat&&<header>
     <span className="page-title"><img src="/still-mark.svg" width="36" height="36" alt="Still Learning"/><span>{nav[page]}</span></span>
     <div>
-     <button aria-haspopup="dialog" title="Trocar idioma de estudo" onClick={()=>show('Idioma')}><Flag lang={lang}/>{names[lang]}<ChevronDown size={16}/></button>
+     <button aria-haspopup="dialog" title="Idioma de estudo" onClick={()=>show('Idioma')}><Flag lang={lang}/>{names[lang]}<ChevronDown size={16}/></button>
      <button title="Sequência de prática" aria-label={'Abrir diário. Sequência de '+streak+(streak===1?' dia':' dias')} onClick={()=>go(3)}><Flame fill="currentColor" size={22}/>{streak}</button>
-     <button aria-label="Abrir menu de configurações" aria-expanded={drawerOpen} onClick={()=>setDrawerOpen(true)}><Menu size={20}/></button>
+     <button ref={menuTriggerRef} aria-label="Abrir menu de configurações" aria-expanded={drawerOpen} onClick={()=>setDrawerOpen(true)}><Menu size={20}/></button>
     </div>
    </header>}
 
    {page===0&&<>
-    <div className="greet"><div><h1>Olá, {name.trim()||'Felipe'}!</h1><p>Vamos praticar {names[lang].toLowerCase()} hoje?</p></div><button className="plan" aria-haspopup="dialog" onClick={()=>show('Meta diária')}><Clock3 size={18}/> {c.minutes} min por dia <SlidersHorizontal size={16}/></button></div>
-    <section className="level-card" aria-label="Identificador de nível">
+    <div className="greet"><div><h1>{formatGreeting(name)}</h1><p>Vamos praticar {names[lang].toLowerCase()} hoje?</p></div><button className="plan" aria-haspopup="dialog" onClick={()=>show('Meta diária')}><Clock3 size={18}/> {c.minutes} min por dia <SlidersHorizontal size={16}/></button></div>
+    <section className="level-card" aria-label="Teste de Nivelamento">
      <div className="level-card-copy">
-      <span className="level-card-kicker"><Sparkles size={14}/> {c.level?'Seu nível atual':'Identificador de nível'}</span>
-      <b>{c.level?levelLabels[c.level].short:'Descubra seu nível em 6 etapas'}</b>
+      <span className="level-card-kicker"><Sparkles size={14}/> {c.level?'Seu nível atual':'Teste de Nivelamento'}</span>
+      <b>{c.level?levelLabels[c.level].short:'Descubra seu nível em 6 questões'}</b>
       <small>{c.level?levelLabels[c.level].desc:'Personalize automaticamente seu vocabulário e as histórias com o Crux.'}</small>
      </div>
      <button type="button" className={`level-card-btn${c.level?' level-retake':''}`} onClick={()=>setTestingLevel(true)}>
@@ -250,30 +408,49 @@ function App(){
  </main>
 
  {drawerOpen&&<div className="drawer-backdrop" onClick={()=>setDrawerOpen(false)}>
-  <section className="drawer" role="dialog" aria-modal="true" aria-label="Configurações" onClick={e=>e.stopPropagation()}>
+  <section ref={drawerRef} tabIndex={-1} className="drawer" role="dialog" aria-modal="true" aria-label="Configurações" onClick={e=>e.stopPropagation()}>
    <div className="drawer-top">
     <h2>Configurações</h2>
     <button type="button" className="drawer-close" aria-label="Fechar configurações" onClick={()=>setDrawerOpen(false)}><X size={20}/></button>
    </div>
 
    <div className="drawer-section">
-    <h3><Cloud size={16}/> Conta &amp; Nuvem (Supabase)</h3>
+    <h3><Cloud size={16}/> Sincronização em Nuvem (Supabase)</h3>
     {session?.user ? <div className="cloud-box">
      <div className="cloud-user">
       <b>{session.user.email}</b>
-      <small>{syncState==='syncing'?'Sincronizando…':'Progresso sincronizado na nuvem'}</small>
+      {syncState==='error' ? (
+       <div className="cloud-sync-error" role="alert">
+        <small><AlertTriangle size={14} aria-hidden="true"/> Falha ao sincronizar{syncError?`: ${syncError}`:''}</small>
+        <button type="button" className="ghost-btn cloud-retry-btn" onClick={handleRetrySync}><RefreshCw size={15}/> Tentar novamente</button>
+       </div>
+      ) : (
+       <small>{syncState==='syncing'?'Sincronizando…':syncState==='synced'?'Progresso sincronizado na nuvem':'Aguardando sincronização…'}</small>
+      )}
      </div>
-     <button type="button" className="ghost-btn" onClick={()=>signOutCloud()}><LogOut size={16}/> Sair da conta</button>
+     <button type="button" className="ghost-btn" onClick={handleSignOut}><LogOut size={16}/> Sair da conta</button>
+     {!deleteConfirm ? (
+      <button type="button" className="ghost-btn cloud-danger-btn" onClick={()=>{setDeleteConfirm(true);setDeleteError('')}}><Trash2 size={16}/> Excluir meus dados da nuvem</button>
+     ) : (
+      <div className="cloud-confirm-box" role="alert">
+       <p>Isso apaga permanentemente seu progresso salvo na nuvem e limpa este dispositivo. Essa ação não pode ser desfeita.</p>
+       {deleteError&&<small className="cloud-error-text">{deleteError}</small>}
+       <div className="cloud-confirm-actions">
+        <button type="button" className="ghost-btn cloud-danger-btn" disabled={deletingCloud} onClick={handleDeleteCloudData}>{deletingCloud?'Excluindo…':'Confirmar exclusão'}</button>
+        <button type="button" className="ghost-btn" disabled={deletingCloud} onClick={()=>{setDeleteConfirm(false);setDeleteError('')}}>Cancelar</button>
+       </div>
+      </div>
+     )}
     </div> : supabaseConfigured ? <form className="cloud-form" onSubmit={handleMagicLink}>
      <p>Entre com seu e-mail para sincronizar vocabulário, histórias e sequência entre dispositivos.</p>
-     <input type="email" required placeholder="voce@email.com" value={emailInput} onChange={e=>setEmailInput(e.target.value)}/>
-     <button type="submit" className="cta">Enviar link de acesso</button>
-     {authNotice&&<small>{authNotice}</small>}
+     <input type="email" required placeholder="voce@email.com" value={emailInput} onChange={e=>setEmailInput(e.target.value)} disabled={sendingMagicLink}/>
+     <button type="submit" className="cta" disabled={sendingMagicLink}>{sendingMagicLink?'Enviando…':'Enviar link de acesso'}</button>
+     {authNotice&&<small role="status">{authNotice}</small>}
     </form> : <p className="cloud-muted">Salvamento local ativo neste navegador. Assim que as variáveis do Supabase forem vinculadas na Vercel, o login e a sincronização em nuvem aparecem aqui automaticamente.</p>}
    </div>
 
    <div className="drawer-section">
-    <label>Seu nome<input maxLength={22} value={name} onChange={e=>set({...db,name:e.target.value})}/></label>
+    <label>Seu nome<input maxLength={22} placeholder="Como quer ser chamado?" value={name} onChange={e=>set({...db,name:e.target.value})}/></label>
    </div>
 
    <div className="drawer-section">
@@ -285,23 +462,32 @@ function App(){
     <h3>Meta diária</h3>
     {plans}
    </div>
-
-   <div className="drawer-section">
-    <h3>Aparência</h3>
-    <div className="choices">
-     {['Sistema','Claro','Escuro'].map((t,i)=>{
-      const I=[Monitor,Sun,Moon][i]
-      return <button key={t} aria-pressed={theme===t} onClick={()=>set({...db,theme:t})}><I size={17}/>{t}</button>
-     })}
-    </div>
-   </div>
   </section>
  </div>}
 
- <dialog aria-labelledby="dialog-title" ref={dialog} onCancel={()=>show('')}>
+ <dialog
+  aria-labelledby="dialog-title"
+  ref={dialog}
+  onClose={()=>show('')}
+  onCancel={()=>show('')}
+  onClick={e=>{
+   const el=dialog.current
+   if(!el||e.target!==el)return
+   const rect=el.getBoundingClientRect()
+   const outside=e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom
+   if(outside)show('')
+  }}
+ >
   <button aria-label="Fechar" className="close" onClick={()=>show('')}><X/></button>
-  {modal==='finish'?<div className="success"><Check size={56}/><h2 id="dialog-title">{c.log[0]?.mode===-1?'Missão concluída!':'Prática concluída!'}</h2><p>Você registrou uma nova atividade no diário de {names[lang].toLowerCase()}.</p><div className="success-actions"><button className="cta" onClick={()=>{show('');go(3)}}>Abrir diário <ArrowRight size={18}/></button><button className="ghost-btn" onClick={()=>{show('');go(0)}}>Voltar para Hoje</button></div></div>:<><h3 id="dialog-title">{modal}</h3><p>{modal==='Idioma'?'Cada idioma tem seu próprio histórico.':'Escolha quanto tempo quer praticar por dia.'}</p>{modal==='Idioma'?languages:plans}</>}
+  {modal==='finish'?<div className="success"><Check size={56}/><h2 id="dialog-title">{c.log[0]?.mode===-1?'Missão concluída!':'Prática concluída!'}</h2><p>Você registrou uma nova atividade no diário de {names[lang].toLowerCase()}.</p><div className="success-actions"><button className="cta" onClick={()=>{show('');go(3)}}>Abrir diário <ArrowRight size={18}/></button><button className="ghost-btn" onClick={()=>{show('');go(0)}}>Voltar para Hoje</button></div></div>:<><h3 id="dialog-title">{modal}</h3><p>{modal==='Idioma'?'Na versão 1.0 o foco está em Inglês. Espanhol chega em breve.':'Escolha quanto tempo quer praticar por dia.'}</p>{modal==='Idioma'?languages:plans}</>}
  </dialog>
  </div>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+
+createRoot(document.getElementById('root')!).render(
+ <StrictMode>
+  <ErrorBoundary>
+   <App/>
+  </ErrorBoundary>
+ </StrictMode>
+)

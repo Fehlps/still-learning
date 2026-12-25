@@ -1,5 +1,5 @@
 ﻿import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode} from 'react'
-import {ArrowRight, Check, Mic, RotateCcw, Square, Volume2} from 'lucide-react'
+import {ArrowRight, Check, Headphones, Loader2, Mic, RotateCcw, Square, Volume2} from 'lucide-react'
 import './speaking.css'
 import {
   buildSpeakingSession,
@@ -8,9 +8,9 @@ import {
   spanishCatalog,
   type Lang,
 } from './lessons'
-import {speakText, stopSpeech} from './speech'
+import {speakText, stopSpeech, useSpeechStatus} from './speech'
 
-type Props = {lang:Lang, storageKey:string, onDone:()=>void, label:string, kicker?:ReactNode}
+type Props = {lang:Lang, storageKey:string, onDone:()=>void, label:string, kicker?:ReactNode, sessionSize?:number}
 
 type Recognition = {
   lang:string
@@ -24,15 +24,103 @@ type Recognition = {
   abort:()=>void
 }
 type Engine = new () => Recognition
-const browser = window as Window & {
+type BrowserWindow = Window & {
   SpeechRecognition?:Engine
   webkitSpeechRecognition?:Engine
   webkitAudioContext?:typeof AudioContext
 }
+function getBrowser(): BrowserWindow | undefined {
+  return typeof window === 'undefined' ? undefined : (window as BrowserWindow)
+}
 const waveBars = Array.from({length:16},(_,i)=>i)
 
+const CONTRACTIONS: Record<string, string> = {
+  "i'm": 'i am',
+  "i've": 'i have',
+  "i'll": 'i will',
+  "i'd": 'i would',
+  "you're": 'you are',
+  "you've": 'you have',
+  "you'll": 'you will',
+  "you'd": 'you would',
+  "he's": 'he is',
+  "he'll": 'he will',
+  "he'd": 'he would',
+  "she's": 'she is',
+  "she'll": 'she will',
+  "she'd": 'she would',
+  "it's": 'it is',
+  "it'll": 'it will',
+  "we're": 'we are',
+  "we've": 'we have',
+  "we'll": 'we will',
+  "we'd": 'we would',
+  "they're": 'they are',
+  "they've": 'they have',
+  "they'll": 'they will',
+  "they'd": 'they would',
+  "that's": 'that is',
+  "there's": 'there is',
+  "here's": 'here is',
+  "what's": 'what is',
+  "who's": 'who is',
+  "where's": 'where is',
+  "let's": 'let us',
+  "don't": 'do not',
+  "doesn't": 'does not',
+  "didn't": 'did not',
+  "can't": 'can not',
+  cannot: 'can not',
+  "won't": 'will not',
+  "wouldn't": 'would not',
+  "couldn't": 'could not',
+  "shouldn't": 'should not',
+  "isn't": 'is not',
+  "aren't": 'are not',
+  "wasn't": 'was not',
+  "weren't": 'were not',
+  "haven't": 'have not',
+  "hasn't": 'has not',
+  "hadn't": 'had not',
+  "mustn't": 'must not',
+}
+
+const ONES = [
+  'zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine',
+  'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen',
+]
+const TENS: Record<number, string> = {
+  20: 'twenty', 30: 'thirty', 40: 'forty', 50: 'fifty',
+  60: 'sixty', 70: 'seventy', 80: 'eighty', 90: 'ninety',
+}
+
+function numberToWords(token: string): string[] {
+  const n = Number(token)
+  if (!Number.isInteger(n) || n < 0 || n > 100) return [token]
+  if (n < 20) return [ONES[n]]
+  if (n === 100) return ['one', 'hundred']
+  const ten = Math.floor(n / 10) * 10
+  const rem = n % 10
+  return rem ? [TENS[ten], ONES[rem]] : [TENS[ten]]
+}
+
 function words(text:string) {
-  return text.normalize('NFC').toLowerCase().match(/\p{L}+|\d+/gu) ?? []
+  const normalized = text
+    .normalize('NFC')
+    .replace(/[\u2018\u2019]/g, "'")
+    .toLowerCase()
+  const rawTokens = normalized.match(/\p{L}+(?:'\p{L}+)?|\d+/gu) ?? []
+  const out: string[] = []
+  for (const token of rawTokens) {
+    if (token in CONTRACTIONS) {
+      out.push(...CONTRACTIONS[token].split(' '))
+    } else if (/^\d+$/.test(token)) {
+      out.push(...numberToWords(token))
+    } else {
+      out.push(token.replace(/'/g, ''))
+    }
+  }
+  return out
 }
 
 function phoneticKey(word:string) {
@@ -41,7 +129,7 @@ function phoneticKey(word:string) {
     .replace(/qu/g,'k').replace(/gh/g,'').replace(/(.)\1+/g,'$1')
 }
 
-function pronunciationReport(target:string, transcript:string) {
+export function pronunciationReport(target:string, transcript:string) {
   const a = words(target), b = words(transcript)
   const exact = (i:number,j:number) => a[i].replace('café','cafe') === b[j].replace('café','cafe')
   const cost = Array.from({length:a.length+1},(_,i)=>Array.from({length:b.length+1},(_,j)=>i+j))
@@ -52,6 +140,7 @@ function pronunciationReport(target:string, transcript:string) {
   }
   const feedback:string[] = []
   let matched = 0
+  let insertions = 0
   let i=a.length, j=b.length
   while(i || j) {
     if(i && j && exact(i-1,j-1)) { matched++; i--; j-- }
@@ -66,10 +155,12 @@ function pronunciationReport(target:string, transcript:string) {
     } else if(i && cost[i][j]===cost[i-1][j]+1) {
       feedback.unshift('Palavra não identificada: “'+a[--i]+'”.')
     } else {
+      insertions++
       feedback.unshift('Som extra detectado: “'+b[--j]+'”.')
     }
   }
-  const score = a.length ? Math.round((matched / a.length) * 100) : 0
+  const denom = a.length + insertions
+  const score = denom ? Math.max(0, Math.min(100, Math.round((matched / denom) * 100))) : 0
   return {score, feedback}
 }
 
@@ -79,8 +170,9 @@ function readOffset(lang:Lang) {
 
 export default function Speaking(props:Props) {
   const offset = readOffset(props.lang)
+  const size = props.sessionSize ?? 2
   const [prompts, setPrompts] = useState(() =>
-    buildSpeakingSession(props.lang === 'en' ? getCachedEnglishCatalog() : spanishCatalog, props.lang, offset)
+    buildSpeakingSession(props.lang === 'en' ? getCachedEnglishCatalog() : spanishCatalog, props.lang, offset, size)
   )
   const [interacted, setInteracted] = useState(false)
 
@@ -89,13 +181,13 @@ export default function Speaking(props:Props) {
     let active = true
     loadEnglishCatalog().then(catalog => {
       if (active && !interacted) {
-        setPrompts(buildSpeakingSession(catalog, 'en', offset))
+        setPrompts(buildSpeakingSession(catalog, 'en', offset, size))
       }
     })
     return () => { active = false }
-  }, [props.lang, offset, interacted])
+  }, [props.lang, offset, size, interacted])
 
-  return <Practice key={props.lang+props.storageKey} {...props} prompts={prompts} offset={offset} onInteract={()=>setInteracted(true)}/>
+  return <Practice key={props.lang+props.storageKey+':'+size} {...props} prompts={prompts} offset={offset} onInteract={()=>setInteracted(true)}/>
 }
 
 function Practice({lang,storageKey,onDone,label,kicker,prompts,offset,onInteract}:Props & {prompts:{title:string,target:string}[], offset:number, onInteract:()=>void}) {
@@ -125,14 +217,18 @@ function Practice({lang,storageKey,onDone,label,kicker,prompts,offset,onInteract
     label={safeIdx + 1 < prompts.length ? 'Próxima frase' : label}/>
 }
 
-type Phase = 'idle'|'waiting'|'recording'|'recorded'|'verified'
-const micError = 'Microfone indisponível. Confira a permissão do navegador e tente novamente.'
+type Phase = 'idle'|'waiting'|'recording'|'recorded'|'verified'|'nomic'
+const micError = 'Microfone indisponível. Confira a permissão do navegador ou pratique sem microfone.'
 
 function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
   lang:Lang,index:number,total:number,prompt:{title:string,target:string},kicker?:ReactNode,next:()=>void,onInteract:()=>void,label:string
 }) {
-  const Engine = browser.SpeechRecognition || browser.webkitSpeechRecognition
+  const browser = getBrowser()
+  const Engine = browser?.SpeechRecognition || browser?.webkitSpeechRecognition
+  const hasRecorder = typeof MediaRecorder === 'function' && Boolean(typeof navigator !== 'undefined' && navigator.mediaDevices?.getUserMedia)
   const target = prompt.target
+  const audioKey = `speak:${index}`
+  const audioState = useSpeechStatus(audioKey)
   const [phase,setPhase] = useState<Phase>('idle')
   const [error,setError] = useState('')
   const [seconds,setSeconds] = useState(0)
@@ -155,7 +251,7 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
   function startWave(stream:MediaStream, id:number) {
     if(id!==request.current) return
     stopWave()
-    const AudioCtx = window.AudioContext || browser.webkitAudioContext
+    const AudioCtx = window.AudioContext || browser?.webkitAudioContext
     if(!AudioCtx) return
     try {
       const ctx = new AudioCtx()
@@ -304,14 +400,26 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
       </div>
       <div className="slm-prompt-group">
         <blockquote lang={lang} aria-live="polite">{target}</blockquote>
-        <button type="button" className="slm-model-audio" onClick={()=>speakText(target, lang, 0.93)}>
-          <Volume2/>Ouvir pronúncia modelo
+        <button
+          type="button"
+          className="slm-model-audio"
+          aria-busy={audioState === 'loading'}
+          data-audio-state={audioState}
+          onClick={()=>speakText(target, lang, 0.93, audioKey)}
+        >
+          {audioState === 'loading' ? <Loader2 className="sl-audio-spin" aria-hidden="true"/> : <Volume2 aria-hidden="true"/>}
+          {audioState === 'loading' ? 'Carregando áudio…' : audioState === 'playing' ? 'Reproduzindo…' : 'Ouvir pronúncia modelo'}
         </button>
       </div>
     </div>
 
     <div className="slm-card slm-action-card slm-speaking">
       {error && <p role="alert">{error}</p>}
+      {!Engine && phase !== 'nomic' && (
+        <p role="note" className="slm-speech-notice">
+          Reconhecimento automático de voz indisponível neste navegador. Você pode gravar para comparar com o modelo ou praticar sem microfone.
+        </p>
+      )}
 
       {(phase==='recording' || phase==='waiting') && <>
         {phase==='recording' && (
@@ -329,15 +437,41 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
       {(phase==='idle' || phase==='recorded') && <>
         {url && <audio controls src={url} aria-label="Sua gravação"/>}
         <div className="slm-speak-controls">
-          <button type="button" className={phase==='idle'?'slm-cta slm-full':'slm-secondary-btn slm-full'} onClick={record}>
+          <button type="button" className={phase==='idle' && hasRecorder?'slm-cta slm-full':'slm-secondary-btn slm-full'} onClick={record}>
             {phase==='idle'?<><Mic/>Gravar resposta</>:<><RotateCcw/>Regravar resposta</>}
           </button>
           <button type="button" className={phase==='recorded'?'slm-cta slm-full':'slm-secondary-btn slm-full'}
             disabled={!hasRecording} onClick={()=>setPhase('verified')}>
             <Check/>Verificar minha fala
           </button>
+          {phase==='idle' && (
+            <button
+              type="button"
+              className={!hasRecorder || error ? 'slm-cta slm-full' : 'slm-secondary-btn slm-full'}
+              onClick={()=>{ onInteract(); setError(''); setPhase('nomic') }}
+            >
+              <Headphones/>Praticar sem microfone
+            </button>
+          )}
         </div>
         <small className="slm-privacy-note">A gravação de até 60 segundos fica neste dispositivo e é apagada ao sair da frase.</small>
+      </>}
+
+      {phase==='nomic' && <>
+        <div className="slm-nomic-box" role="status">
+          <strong>Prática sem microfone</strong>
+          <p>Ouça a pronúncia modelo acima, repita a frase em voz alta no seu ritmo e confirme abaixo para avançar.</p>
+        </div>
+        <div className="slm-speak-controls">
+          <button type="button" className="slm-cta slm-full" onClick={next}>
+            <Check/>Ouvi e repeti em voz alta
+          </button>
+          {hasRecorder && (
+            <button type="button" className="slm-secondary-btn slm-full" onClick={()=>reset()}>
+              <Mic/>Voltar para gravação
+            </button>
+          )}
+        </div>
       </>}
 
       {phase==='verified' && <>

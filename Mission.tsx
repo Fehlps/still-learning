@@ -3,6 +3,7 @@ import './mission.css'
 import Cards from './Cards'
 import Phrases from './Phrases'
 import Speaking from './Speaking'
+import {missionSizesForGoal} from './lessons'
 
 type Props = {
   lang:'en'|'es'
@@ -23,6 +24,8 @@ export default function Mission({lang,minutes,mode,step,onStep,onExit,onDone}:Pr
   const final = step===skills.length-1
   const Exercise = exercises[step]
   const Icon = icons[step]
+  const sizes = missionSizesForGoal(minutes)
+  const sessionSize = [sizes.cards, sizes.phrases, sizes.speaking][step]
   const key = ['still','practice-v1',lang,guided?'mission':'solo',step].join(':')
   function advance(){
     if(!guided || final) return onDone()
@@ -40,7 +43,7 @@ export default function Mission({lang,minutes,mode,step,onStep,onExit,onDone}:Pr
       <i key={name} className={i<=step?'slm-active':''}/>
     )}</div>}
     <article className="slm-shell">
-      <Exercise key={key} lang={lang} storageKey={key} onDone={advance} kicker={kicker}
+      <Exercise key={key} lang={lang} storageKey={key} sessionSize={sessionSize} onDone={advance} kicker={kicker}
         label={!guided?'Concluir treino':final?'Concluir missão':'Continuar'}/>
     </article>
   </section>
