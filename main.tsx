@@ -1,13 +1,23 @@
-﻿import {useState,useEffect,useRef} from 'react'
+﻿import {StrictMode,useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {House,BookOpen,Compass,MessageCircle,Menu,ChevronDown,ChevronRight,Flame,Moon,Sun,ArrowRight,Clock3,Check,X,Footprints,CalendarDays,Monitor,SlidersHorizontal,Cloud,LogOut,Sparkles} from 'lucide-react'
+import {House,BookOpen,Compass,MessageCircle,Menu,ChevronDown,ChevronRight,Flame,ArrowRight,Clock3,Check,X,Footprints,CalendarDays,SlidersHorizontal,Cloud,LogOut,Sparkles} from 'lucide-react'
 import '@fontsource-variable/nunito-sans'
 import '@fontsource-variable/manrope'
 import './style.css'
+import ErrorBoundary from './ErrorBoundary'
 import LearningPath from './LearningPath'
 import Mission,{skills as modules,icons as exerciseIcons} from './Mission'
 import Stories from './Stories'
-import LevelTest,{levelLabels,type CefrLevel} from './LevelTest'
+import LevelTest,{levelLabels} from './LevelTest'
+import {
+  formatGreeting,
+  profileDisplayName,
+  profileInitial,
+  readProfile,
+  type Course,
+  type Lang,
+  type Profile,
+} from './profile'
 import {
   applyCloudSnapshot,
   pullCloudProgress,
@@ -20,10 +30,6 @@ import {
   type AuthSession,
 } from './supabase'
 
-type Lang='en'|'es'
-type Log={route?:'city'|'story',title?:string,day:string,mode:number,minutes:number}
-type Course={step:number,started:boolean,minutes:number,level?:CefrLevel,log:Log[]}
-const empty:Course={step:0,started:false,minutes:5,log:[]}
 const names={en:'Inglês',es:'Espanhol'}
 
 const hints=['Revise seis cartões','Monte e complete frases','Confira sua fala']
@@ -32,24 +38,14 @@ const icons=[House,Compass,MessageCircle,BookOpen]
 
 function day(n=0){const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE')}
 function Flag({lang}:{lang:Lang}){return <span className={'flag '+lang} aria-hidden>{lang==='en'?'✦✦✦':''}</span>}
-type Profile={lang:Lang,name:string,theme:string,en:Course,es:Course}
 
-function readProfile():Profile{
- const initial:Profile={lang:'en',name:'Felipe',theme:'Escuro',en:empty,es:empty}
- try{
-  const saved=JSON.parse(localStorage.getItem('still.v1')||'null')
-  if(!saved || !['en','es'].includes(saved.lang) || typeof saved.name!=='string')return initial
-  if(![saved.en,saved.es].every(c=>Array.isArray(c?.log)&&[0,1,2].includes(c.step)))return initial
-  if(!saved.cityVersion){
-   if(saved.theme==='Sistema')saved.theme='Escuro'
-   for(const course of [saved.en,saved.es]){course.started=false;course.step=0}
-  }
-  return saved
- }catch{return initial}
+function loadSavedProfile():Profile{
+ try{return readProfile(localStorage.getItem('still.v1'))}
+ catch{return readProfile(null)}
 }
 
 function App(){
- const [db,set]=useState(readProfile)
+ const [db,set]=useState(loadSavedProfile)
  const [storageError,setStorageError]=useState(false)
  const [drawerOpen,setDrawerOpen]=useState(false)
  const [inStoryChat,setInStoryChat]=useState(false)
@@ -59,12 +55,13 @@ function App(){
  const [authNotice,setAuthNotice]=useState('')
  const [syncState,setSyncState]=useState<'idle'|'syncing'|'synced'>('idle')
  const main=useRef<HTMLElement>(null)
- const {lang,theme,name}=db,c=db[lang]
+ const lang:Lang='en'
+ const {name}=db,c=db[lang]
  const [page,go]=useState(0),[mode,play]=useState<number|null>(null),[modal,show]=useState(''),[date,tick]=useState(day())
  const dialog=useRef<HTMLDialogElement>(null)
 
  useEffect(()=>{
-  try{localStorage.setItem('still.v1',JSON.stringify({...db,cityVersion:1}));setStorageError(false)}
+  try{localStorage.setItem('still.v1',JSON.stringify({...db,lang:'en',theme:'Escuro',cityVersion:1}));setStorageError(false)}
   catch{setStorageError(true)}
  },[db])
 
@@ -77,7 +74,7 @@ function App(){
     pullCloudProgress(data.session.user.id).then(snap=>{
      if(snap){
       applyCloudSnapshot(snap)
-      if(snap.profile && typeof snap.profile==='object')set(prev=>({...prev,...(snap.profile as Partial<Profile>)}))
+      if(snap.profile && typeof snap.profile==='object')set(prev=>({...prev,...(snap.profile as Partial<Profile>),lang:'en',theme:'Escuro'}))
       setSyncState('synced')
      }
     })
@@ -89,7 +86,7 @@ function App(){
     pullCloudProgress(nextSession.user.id).then(snap=>{
      if(snap){
       applyCloudSnapshot(snap)
-      if(snap.profile && typeof snap.profile==='object')set(prev=>({...prev,...(snap.profile as Partial<Profile>)}))
+      if(snap.profile && typeof snap.profile==='object')set(prev=>({...prev,...(snap.profile as Partial<Profile>),lang:'en',theme:'Escuro'}))
      }
      setSyncState('synced')
     })
@@ -149,10 +146,13 @@ function App(){
  const missionLabel=c.started?'Continuar missão':done?'Repetir missão':'Começar missão'
  const skills=<div className="skills">{modules.map((m,i)=>{const Icon=exerciseIcons[i];return <button key={m} onClick={()=>start(i)}><span className={'tile t'+i}><Icon size={28} strokeWidth={2.25}/></span><span><b>{m}</b><small>{hints[i]}</small></span><ChevronRight size={18}/></button>})}</div>
  const plans=<div className="choices">{[5,15,20].map(n=><button key={n} aria-pressed={n===c.minutes} onClick={()=>{patch({minutes:n});show('')}}>{n} min</button>)}</div>
- const languages=<div className="choices">{(['en','es'] as const).map(l=><button key={l} aria-pressed={lang===l} onClick={()=>{set({...db,lang:l});show('')}}><Flag lang={l}/>{names[l]}</button>)}</div>
+ const languages=<div className="choices">
+  <button key="en" type="button" aria-pressed={true} onClick={()=>show('')}><Flag lang="en"/>{names.en}</button>
+  <button key="es" type="button" disabled aria-disabled="true" title="Disponível na v1.1"><Flag lang="es"/>Espanhol <span className="soon-tag">Em breve</span></button>
+ </div>
  const week=<section className="week"><div><b>Sua semana</b><small>{streak===0?'Comece sua sequência hoje':streak+' dia'+(streak===1?'':'s')+' em sequência'}</small></div>{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((v,i)=>{let d=day(i-(new Date().getDay()+6)%7);return <div key={v} role="group" aria-current={d===date?'date':undefined} aria-label={v+', '+Number(d.slice(-2))+(active(d)?', prática concluída':'')} className={d===date?'today':''}><small>{v}</small><span className={active(d)?'hit':''}>{active(d)?<Check size={17}/>:Number(d.slice(-2))}</span></div>})}</section>
 
- return <div className="app" data-theme={theme} data-focus={mode!==null||inStoryChat||testingLevel?'true':undefined}>
+ return <div className="app" data-theme="Escuro" data-focus={mode!==null||inStoryChat||testingLevel?'true':undefined}>
  <div className="bg-scene" aria-hidden="true">
   <span className="bg-orb bg-orb-1"/>
   <span className="bg-orb bg-orb-2"/>
@@ -178,7 +178,7 @@ function App(){
  <aside>
   <div className="brand"><img src="/still-mark.svg" width="45" height="45" alt=""/>Still Learning</div>
   <nav aria-label="Principal">{nav.map((label,i)=>{const I=icons[i];return <button key={label} aria-current={i===page?'page':undefined} onClick={()=>{go(i);play(null)}}><I size={22}/>{label}</button>})}</nav>
-  <button className="profile" onClick={()=>setDrawerOpen(true)}><strong>{name.trim().charAt(0).toUpperCase()||'F'}</strong><div><b>{name.trim()||'Felipe'}</b><small>Configurações</small></div><ChevronRight size={17}/></button>
+  <button className="profile" onClick={()=>setDrawerOpen(true)}><strong>{profileInitial(name)}</strong><div><b>{profileDisplayName(name)}</b><small>Configurações</small></div><ChevronRight size={17}/></button>
  </aside>
 
  <main ref={main} tabIndex={-1} aria-label={title}>
@@ -191,14 +191,14 @@ function App(){
    {!inStoryChat&&<header>
     <span className="page-title"><img src="/still-mark.svg" width="36" height="36" alt="Still Learning"/><span>{nav[page]}</span></span>
     <div>
-     <button aria-haspopup="dialog" title="Trocar idioma de estudo" onClick={()=>show('Idioma')}><Flag lang={lang}/>{names[lang]}<ChevronDown size={16}/></button>
+     <button aria-haspopup="dialog" title="Idioma de estudo" onClick={()=>show('Idioma')}><Flag lang={lang}/>{names[lang]}<ChevronDown size={16}/></button>
      <button title="Sequência de prática" aria-label={'Abrir diário. Sequência de '+streak+(streak===1?' dia':' dias')} onClick={()=>go(3)}><Flame fill="currentColor" size={22}/>{streak}</button>
      <button aria-label="Abrir menu de configurações" aria-expanded={drawerOpen} onClick={()=>setDrawerOpen(true)}><Menu size={20}/></button>
     </div>
    </header>}
 
    {page===0&&<>
-    <div className="greet"><div><h1>Olá, {name.trim()||'Felipe'}!</h1><p>Vamos praticar {names[lang].toLowerCase()} hoje?</p></div><button className="plan" aria-haspopup="dialog" onClick={()=>show('Meta diária')}><Clock3 size={18}/> {c.minutes} min por dia <SlidersHorizontal size={16}/></button></div>
+    <div className="greet"><div><h1>{formatGreeting(name)}</h1><p>Vamos praticar {names[lang].toLowerCase()} hoje?</p></div><button className="plan" aria-haspopup="dialog" onClick={()=>show('Meta diária')}><Clock3 size={18}/> {c.minutes} min por dia <SlidersHorizontal size={16}/></button></div>
     <section className="level-card" aria-label="Identificador de nível">
      <div className="level-card-copy">
       <span className="level-card-kicker"><Sparkles size={14}/> {c.level?'Seu nível atual':'Identificador de nível'}</span>
@@ -273,7 +273,7 @@ function App(){
    </div>
 
    <div className="drawer-section">
-    <label>Seu nome<input maxLength={22} value={name} onChange={e=>set({...db,name:e.target.value})}/></label>
+    <label>Seu nome<input maxLength={22} placeholder="Como quer ser chamado?" value={name} onChange={e=>set({...db,name:e.target.value})}/></label>
    </div>
 
    <div className="drawer-section">
@@ -285,23 +285,20 @@ function App(){
     <h3>Meta diária</h3>
     {plans}
    </div>
-
-   <div className="drawer-section">
-    <h3>Aparência</h3>
-    <div className="choices">
-     {['Sistema','Claro','Escuro'].map((t,i)=>{
-      const I=[Monitor,Sun,Moon][i]
-      return <button key={t} aria-pressed={theme===t} onClick={()=>set({...db,theme:t})}><I size={17}/>{t}</button>
-     })}
-    </div>
-   </div>
   </section>
  </div>}
 
  <dialog aria-labelledby="dialog-title" ref={dialog} onCancel={()=>show('')}>
   <button aria-label="Fechar" className="close" onClick={()=>show('')}><X/></button>
-  {modal==='finish'?<div className="success"><Check size={56}/><h2 id="dialog-title">{c.log[0]?.mode===-1?'Missão concluída!':'Prática concluída!'}</h2><p>Você registrou uma nova atividade no diário de {names[lang].toLowerCase()}.</p><div className="success-actions"><button className="cta" onClick={()=>{show('');go(3)}}>Abrir diário <ArrowRight size={18}/></button><button className="ghost-btn" onClick={()=>{show('');go(0)}}>Voltar para Hoje</button></div></div>:<><h3 id="dialog-title">{modal}</h3><p>{modal==='Idioma'?'Cada idioma tem seu próprio histórico.':'Escolha quanto tempo quer praticar por dia.'}</p>{modal==='Idioma'?languages:plans}</>}
+  {modal==='finish'?<div className="success"><Check size={56}/><h2 id="dialog-title">{c.log[0]?.mode===-1?'Missão concluída!':'Prática concluída!'}</h2><p>Você registrou uma nova atividade no diário de {names[lang].toLowerCase()}.</p><div className="success-actions"><button className="cta" onClick={()=>{show('');go(3)}}>Abrir diário <ArrowRight size={18}/></button><button className="ghost-btn" onClick={()=>{show('');go(0)}}>Voltar para Hoje</button></div></div>:<><h3 id="dialog-title">{modal}</h3><p>{modal==='Idioma'?'Na versão 1.0 o foco está em Inglês. Espanhol chega em breve.':'Escolha quanto tempo quer praticar por dia.'}</p>{modal==='Idioma'?languages:plans}</>}
  </dialog>
  </div>
 }
-createRoot(document.getElementById('root')!).render(<App/>)
+
+createRoot(document.getElementById('root')!).render(
+ <StrictMode>
+  <ErrorBoundary>
+   <App/>
+  </ErrorBoundary>
+ </StrictMode>
+)
