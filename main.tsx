@@ -68,12 +68,17 @@ function App(){
  const [deleteConfirm,setDeleteConfirm]=useState(false)
  const [deletingCloud,setDeletingCloud]=useState(false)
  const [deleteError,setDeleteError]=useState('')
+ const [syncNoticeDismissed,setSyncNoticeDismissed]=useState(()=>{
+  try{return sessionStorage.getItem('still:sync-notice-dismissed')==='1'}
+  catch{return false}
+ })
  const pwa=usePwaInstall()
 
  const main=useRef<HTMLElement>(null)
  const dialog=useRef<HTMLDialogElement>(null)
  const drawerRef=useRef<HTMLElement>(null)
  const menuTriggerRef=useRef<HTMLButtonElement>(null)
+ const emailInputRef=useRef<HTMLInputElement>(null)
  const lastFocusedRef=useRef<HTMLElement|null>(null)
  const dbRef=useRef(db)
  dbRef.current=db
@@ -361,6 +366,23 @@ function App(){
    {page===0&&<>
     <div className="greet"><div><h1>{formatGreeting(name)}</h1><p>Vamos praticar {names[lang].toLowerCase()} hoje?</p></div><button className="plan" aria-haspopup="dialog" onClick={()=>show('Meta diária')}><Clock3 size={18}/> {c.minutes} min por dia <SlidersHorizontal size={16}/></button></div>
     {pwa.showHomeBanner&&<InstallBanner platform={pwa.platform} onInstall={()=>{void pwa.triggerInstall()}} onDismiss={pwa.dismiss}/>}
+    {supabaseConfigured&&!session?.user&&!syncNoticeDismissed&&<section className="sync-notice" aria-label="Vincular e-mail para salvar progresso">
+     <div className="install-card-head">
+      <div className="install-card-copy">
+       <span className="install-card-kicker"><Cloud size={14} aria-hidden="true"/> Sincronização em Nuvem</span>
+       <b>Vincule seu e-mail para salvar seu progresso</b>
+       <small>Sem e-mail vinculado, seu vocabulário, sequência e histórias ficam salvos só neste dispositivo.</small>
+      </div>
+      <button type="button" className="install-close" aria-label="Dispensar aviso de sincronização" onClick={()=>{
+       try{sessionStorage.setItem('still:sync-notice-dismissed','1')}catch{/* ignore */}
+       setSyncNoticeDismissed(true)
+      }}><X size={16}/></button>
+     </div>
+     <button type="button" className="install-cta" onClick={()=>{
+      setDrawerOpen(true)
+      window.setTimeout(()=>emailInputRef.current?.focus(),60)
+     }}><Cloud size={16} aria-hidden="true"/> Vincular e-mail</button>
+    </section>}
     <section className="level-card" aria-label="Teste de Nivelamento">
      <div className="level-card-copy">
       <span className="level-card-kicker"><Sparkles size={14}/> {c.level?'Seu nível atual':'Teste de Nivelamento'}</span>
@@ -399,6 +421,16 @@ function App(){
    {page===3&&<>
     <h1>Diário</h1>
     <p>Seu histórico de prática em {names[lang].toLowerCase()}.</p>
+    {supabaseConfigured&&!session?.user&&<section className="sync-notice sync-notice-compact" aria-label="Aviso de salvamento local">
+     <div className="sync-notice-inline">
+      <Cloud size={18} aria-hidden="true"/>
+      <span>Progresso salvo só neste dispositivo. Vincule seu e-mail para guardar na nuvem.</span>
+     </div>
+     <button type="button" className="install-cta" onClick={()=>{
+      setDrawerOpen(true)
+      window.setTimeout(()=>emailInputRef.current?.focus(),60)
+     }}>Vincular e-mail</button>
+    </section>}
     {week}
     <section className="panel">
      <h3>Atividades concluídas</h3>
@@ -447,7 +479,7 @@ function App(){
      )}
     </div> : supabaseConfigured ? <form className="cloud-form" onSubmit={handleMagicLink}>
      <p>Entre com seu e-mail para sincronizar vocabulário, histórias e sequência entre dispositivos.</p>
-     <input type="email" required placeholder="voce@email.com" value={emailInput} onChange={e=>setEmailInput(e.target.value)} disabled={sendingMagicLink}/>
+     <input ref={emailInputRef} type="email" required placeholder="voce@email.com" value={emailInput} onChange={e=>setEmailInput(e.target.value)} disabled={sendingMagicLink}/>
      <button type="submit" className="cta" disabled={sendingMagicLink}>{sendingMagicLink?'Enviando…':'Enviar link de acesso'}</button>
      {authNotice&&<small role="status">{authNotice}</small>}
     </form> : <p className="cloud-muted">Salvamento local ativo neste navegador. Assim que as variáveis do Supabase forem vinculadas na Vercel, o login e a sincronização em nuvem aparecem aqui automaticamente.</p>}
