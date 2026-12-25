@@ -6,6 +6,7 @@ import '@fontsource-variable/manrope'
 import './style.css'
 import ErrorBoundary from './ErrorBoundary'
 import {InstallBanner,InstallGuideModal,usePwaInstall} from './InstallPrompt'
+import {playSplash} from './splash'
 import LearningPath from './LearningPath'
 import Mission,{skills as modules,icons as exerciseIcons} from './Mission'
 import Stories from './Stories'
@@ -495,6 +496,8 @@ function App(){
  </dialog>
  </div>
 }
+
+playSplash()
 
 createRoot(document.getElementById('root')!).render(
  <StrictMode>

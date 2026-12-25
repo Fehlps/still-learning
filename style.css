@@ -183,4 +183,14 @@ header button,.plan{background:linear-gradient(145deg,var(--glass-strong),var(--
 .install-steps li b{font-size:14px;color:var(--ink)}
 .install-steps li small{font-size:13px;line-height:1.45;color:var(--muted)}
 
+#stillSplash{position:fixed;inset:0;z-index:9999;background:#060709;display:grid;place-items:center;overflow:hidden;pointer-events:none;isolation:isolate;transition:opacity 380ms cubic-bezier(.4,0,1,1),transform 420ms cubic-bezier(.22,1,.36,1)}
+#stillSplash.is-done{opacity:0;transform:scale(1.04)}
+.splashAmbient{position:absolute;inset:0;background:radial-gradient(circle,rgba(255,255,255,.16) .7px,transparent 1px) 0 0/6px 6px;mask-image:radial-gradient(ellipse 60% 45% at 50% 48%,rgba(0,0,0,.45),transparent 78%);opacity:.45;pointer-events:none}
+.splashGlow{position:absolute;width:360px;height:360px;border-radius:50%;background:radial-gradient(circle,rgba(140,214,255,.42) 0%,rgba(56,189,248,.16) 42%,transparent 72%);filter:blur(28px);opacity:.08;pointer-events:none;will-change:opacity,transform}
+.splashMark{position:relative;width:min(230px,56vw);aspect-ratio:1;display:grid;place-items:center;transform:translateY(-14px)}
+.splashMark svg{width:100%;height:100%;overflow:visible}
+.splashBrand{position:absolute;bottom:max(48px,env(safe-area-inset-bottom) + 34px);font:700 19px var(--font-display,var(--font));letter-spacing:-.04em;color:rgba(255,255,255,.92)}
+.splashBrand span{font-weight:420;color:rgba(255,255,255,.52)}
+@media(prefers-reduced-motion:reduce){#stillSplash{display:none!important}}
+
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
