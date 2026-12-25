@@ -29,3 +29,8 @@ create policy "Still Learning: update own progress"
   for update
   using (auth.uid() = user_id)
   with check (auth.uid() = user_id);
+
+create policy "Users delete own progress"
+  on public.still_learning_progress
+  for delete
+  using (auth.uid() = user_id);

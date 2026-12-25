@@ -193,13 +193,14 @@
 }
 .slm .sl-cards-ratings {
   display:grid;
-  grid-template-columns:repeat(3, 1fr);
+  grid-template-columns:repeat(3, minmax(0, 1fr));
   gap:10px;
 }
 .slm .sl-cards-ratings button {
   flex-direction:column;
   gap:3px;
   width:100%;
+  min-width:0;
   padding:13px 8px;
   border-radius:14px;
   border:1px solid var(--glass-border);
@@ -218,6 +219,12 @@
   font-size:11.5px;
   font-weight:600;
   color:rgba(243,245,248,0.64);
+}
+@media(max-width:380px) {
+  .slm .sl-cards-ratings {gap:6px}
+  .slm .sl-cards-ratings button {padding:11px 4px}
+  .slm .sl-cards-ratings button b {font-size:12.5px}
+  .slm .sl-cards-ratings button span {font-size:10.5px}
 }
 .slm .sl-cards-ratings .sl-rate-again {
   background:linear-gradient(145deg, rgba(248,113,113,0.16), rgba(239,68,68,0.06));

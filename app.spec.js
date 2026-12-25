@@ -95,3 +95,51 @@ test('identificador de nível funciona e histórias abre chat com Crux sobre HTT
   await p.locator('.st-card').first().click()
   await expect(p.locator('.st-chat-bar')).toContainText('Crux')
 })
+
+test('menu de configurações prende e restaura foco, e layout mobile 320px não sobrepõe cabeçalho', async ({ page: p }) => {
+  await p.setViewportSize({ width: 320, height: 640 })
+  await p.goto('/')
+
+  // Header greeting and Meta Diária pill must not overlap at 320px
+  const h1Box = await p.locator('.greet h1').boundingBox()
+  const planBox = await p.locator('.plan').boundingBox()
+  expect(h1Box).not.toBeNull()
+  expect(planBox).not.toBeNull()
+  const overlaps =
+    h1Box.x < planBox.x + planBox.width &&
+    h1Box.x + h1Box.width > planBox.x &&
+    h1Box.y < planBox.y + planBox.height &&
+    h1Box.y + h1Box.height > planBox.y
+  expect(overlaps).toBe(false)
+
+  // Balanced mobile tab bar widths
+  const navButtons = p.locator('nav button')
+  const count = await navButtons.count()
+  expect(count).toBe(4)
+  const widths = []
+  for (let i = 0; i < count; i++) {
+    const box = await navButtons.nth(i).boundingBox()
+    widths.push(box.width)
+  }
+  expect(Math.max(...widths) - Math.min(...widths)).toBeLessThan(8)
+
+  // Settings Menu modal: initial focus inside dialog, Tab trapped inside, Esc restores focus to trigger
+  const menuBtn = p.getByRole('button', { name: 'Abrir menu de configurações' })
+  await menuBtn.click()
+  const drawer = p.getByRole('dialog', { name: 'Configurações' })
+  await expect(drawer).toBeVisible()
+  await expect(p.locator('.drawer-close')).toBeFocused()
+
+  // Shift+Tab from first focusable element wraps to last focusable element inside drawer
+  await p.keyboard.press('Shift+Tab')
+  const insideDrawer = await p.evaluate(() => {
+    const dlg = document.querySelector('.drawer')
+    return Boolean(dlg && dlg.contains(document.activeElement))
+  })
+  expect(insideDrawer).toBe(true)
+
+  // Esc closes drawer and restores focus to Menu trigger button
+  await p.keyboard.press('Escape')
+  await expect(drawer).toHaveCount(0)
+  await expect(menuBtn).toBeFocused()
+})

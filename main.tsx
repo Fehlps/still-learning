@@ -1,6 +1,6 @@
-﻿import {StrictMode,useState,useEffect,useRef} from 'react'
+﻿import {StrictMode,useCallback,useState,useEffect,useRef} from 'react'
 import {createRoot} from 'react-dom/client'
-import {House,BookOpen,Compass,MessageCircle,Menu,ChevronDown,ChevronRight,Flame,ArrowRight,Clock3,Check,X,Footprints,CalendarDays,SlidersHorizontal,Cloud,LogOut,Sparkles} from 'lucide-react'
+import {House,BookOpen,Compass,MessageCircle,Menu,ChevronDown,ChevronRight,Flame,ArrowRight,Clock3,Check,X,Footprints,CalendarDays,SlidersHorizontal,Cloud,LogOut,Sparkles,RefreshCw,Trash2,AlertTriangle} from 'lucide-react'
 import '@fontsource-variable/nunito-sans'
 import '@fontsource-variable/manrope'
 import './style.css'
@@ -21,6 +21,9 @@ import {
 } from './profile'
 import {
   applyCloudSnapshot,
+  deleteCloudProgress,
+  mergeCloudSnapshot,
+  parseAuthCallbackError,
   pullCloudProgress,
   pushCloudProgress,
   readLocalSnapshot,
@@ -37,6 +40,8 @@ const hints=['Revise seis cartões','Monte e complete frases','Confira sua fala'
 const nav=['Hoje','Praticar','Histórias','Diário']
 const icons=[House,Compass,MessageCircle,BookOpen]
 
+const FOCUSABLE_SELECTOR='button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), a[href], [tabindex]:not([tabindex="-1"])'
+
 function day(n=0){const d=new Date();d.setDate(d.getDate()+n);return d.toLocaleDateString('sv-SE')}
 function Flag({lang}:{lang:Lang}){return <span className={'flag '+lang} aria-hidden>{lang==='en'?'✦✦✦':''}</span>}
 
@@ -52,69 +57,162 @@ function App(){
  const [inStoryChat,setInStoryChat]=useState(false)
  const [testingLevel,setTestingLevel]=useState(false)
  const [session,setSession]=useState<AuthSession|null>(null)
+ const [cloudReadyUserId,setCloudReadyUserId]=useState<string|null>(null)
+ const [progressRevision,setProgressRevision]=useState(0)
  const [emailInput,setEmailInput]=useState('')
+ const [sendingMagicLink,setSendingMagicLink]=useState(false)
  const [authNotice,setAuthNotice]=useState('')
- const [syncState,setSyncState]=useState<'idle'|'syncing'|'synced'>('idle')
+ const [syncState,setSyncState]=useState<'idle'|'syncing'|'synced'|'error'>('idle')
+ const [syncError,setSyncError]=useState('')
+ const [deleteConfirm,setDeleteConfirm]=useState(false)
+ const [deletingCloud,setDeletingCloud]=useState(false)
+ const [deleteError,setDeleteError]=useState('')
+
  const main=useRef<HTMLElement>(null)
+ const dialog=useRef<HTMLDialogElement>(null)
+ const drawerRef=useRef<HTMLElement>(null)
+ const menuTriggerRef=useRef<HTMLButtonElement>(null)
+ const lastFocusedRef=useRef<HTMLElement|null>(null)
+ const dbRef=useRef(db)
+ dbRef.current=db
+ const hydratedUserIdRef=useRef<string|null>(null)
+ const pullInFlightRef=useRef<string|null>(null)
+
  const lang:Lang='en'
  const {name}=db,c=db[lang]
  const [page,go]=useState(0),[mode,play]=useState<number|null>(null),[modal,show]=useState(''),[date,tick]=useState(day())
- const dialog=useRef<HTMLDialogElement>(null)
 
  useEffect(()=>{
   try{localStorage.setItem('still.v1',JSON.stringify({...db,lang:'en',theme:'Escuro',cityVersion:1}));setStorageError(false)}
   catch{setStorageError(true)}
  },[db])
 
- // Supabase auth listener + initial pull
+ // Surface expired/invalid Magic Link callback errors from URL hash or query
+ useEffect(()=>{
+  const callbackErr=parseAuthCallbackError(window.location.search,window.location.hash)
+  if(callbackErr){
+   setAuthNotice(callbackErr)
+   setDrawerOpen(true)
+   try{window.history.replaceState({},document.title,window.location.pathname)}catch{/* ignore */}
+  }
+ },[])
+
+ // Subscribe to SRS reviews and completed Histórias do Crux to schedule cloud push
+ useEffect(()=>{
+  const onProgressChanged=()=>setProgressRevision(n=>n+1)
+  window.addEventListener('still:progress-changed',onProgressChanged)
+  return ()=>window.removeEventListener('still:progress-changed',onProgressChanged)
+ },[])
+
+ const hydrateUser=useCallback(async(userId:string,force=false)=>{
+  if(!force&&(hydratedUserIdRef.current===userId||pullInFlightRef.current===userId))return
+  pullInFlightRef.current=userId
+  setSyncState('syncing')
+  setSyncError('')
+  const res=await pullCloudProgress(userId)
+  if(pullInFlightRef.current===userId)pullInFlightRef.current=null
+  if(!res.ok){
+   setSyncState('error')
+   setSyncError(res.error||'Não foi possível carregar seu progresso da nuvem.')
+   return
+  }
+  const merged=mergeCloudSnapshot(readLocalSnapshot(dbRef.current),res.data)
+  applyCloudSnapshot(merged)
+  set(merged.profile)
+  hydratedUserIdRef.current=userId
+  setCloudReadyUserId(userId)
+  setSyncState('synced')
+  setSyncError('')
+ },[])
+
+ // Single deduplicated Supabase auth listener (onAuthStateChange emits INITIAL_SESSION)
  useEffect(()=>{
   if(!supabase)return
-  supabase.auth.getSession().then(({data})=>{
-   setSession(data.session)
-   if(data.session?.user){
-    pullCloudProgress(data.session.user.id).then(snap=>{
-     if(snap){
-      applyCloudSnapshot(snap)
-      if(snap.profile && typeof snap.profile==='object')set(prev=>({...prev,...(snap.profile as Partial<Profile>),lang:'en',theme:'Escuro'}))
-      setSyncState('synced')
-     }
-    })
-   }
-  })
   const {data:sub}=supabase.auth.onAuthStateChange((_ev,nextSession)=>{
    setSession(nextSession)
    if(nextSession?.user){
-    pullCloudProgress(nextSession.user.id).then(snap=>{
-     if(snap){
-      applyCloudSnapshot(snap)
-      if(snap.profile && typeof snap.profile==='object')set(prev=>({...prev,...(snap.profile as Partial<Profile>),lang:'en',theme:'Escuro'}))
-     }
-     setSyncState('synced')
-    })
+    void hydrateUser(nextSession.user.id)
+   }else{
+    hydratedUserIdRef.current=null
+    pullInFlightRef.current=null
+    setCloudReadyUserId(null)
+    setSyncState('idle')
+    setSyncError('')
    }
   })
   return ()=>sub.subscription.unsubscribe()
- },[])
+ },[hydrateUser])
 
- // Debounced push to Supabase whenever profile/progress updates
+ // Debounced push to Supabase — strictly gated on initial pull completing for this user
  useEffect(()=>{
-  if(!session?.user)return
+  if(!session?.user||cloudReadyUserId!==session.user.id)return
+  const userId=session.user.id
   setSyncState('syncing')
+  setSyncError('')
   const t=setTimeout(()=>{
-   pushCloudProgress(session.user.id,readLocalSnapshot(db)).then(ok=>{
-    setSyncState(ok?'synced':'idle')
+   pushCloudProgress(userId,readLocalSnapshot(dbRef.current)).then(res=>{
+    if(res.ok){
+     setSyncState('synced')
+     setSyncError('')
+    }else{
+     setSyncState('error')
+     setSyncError(res.error||'Não foi possível salvar seu progresso na nuvem.')
+    }
    })
   },1200)
   return ()=>clearTimeout(t)
- },[db,session])
+ },[db,session,cloudReadyUserId,progressRevision])
 
  useEffect(()=>{const id=setInterval(()=>tick(day()),15000);return ()=>clearInterval(id)},[])
- useEffect(()=>{if(modal)dialog.current?.showModal();else dialog.current?.close()},[modal])
+ useEffect(()=>{
+  const el=dialog.current
+  if(!el)return
+  if(modal&&!el.open)el.showModal()
+  else if(!modal&&el.open)el.close()
+ },[modal])
+
+ // Accessible Settings Menu modal: scroll lock, initial focus, Tab focus trap, Esc close, focus restore
  useEffect(()=>{
   if(!drawerOpen)return
-  const onKey=(e:KeyboardEvent)=>{if(e.key==='Escape')setDrawerOpen(false)}
+  lastFocusedRef.current=document.activeElement instanceof HTMLElement?document.activeElement:null
+  const prevOverflow=document.body.style.overflow
+  document.body.style.overflow='hidden'
+
+  const container=drawerRef.current
+  const focusables=container?Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)):[]
+  ;(focusables[0]??container)?.focus()
+
+  const onKey=(e:KeyboardEvent)=>{
+   if(e.key==='Escape'){
+    e.preventDefault()
+    setDrawerOpen(false)
+    return
+   }
+   if(e.key!=='Tab'||!container)return
+   const items=Array.from(container.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR))
+   if(items.length===0)return
+   const first=items[0],last=items[items.length-1]
+   if(e.shiftKey){
+    if(document.activeElement===first||!container.contains(document.activeElement)){
+     e.preventDefault()
+     last.focus()
+    }
+   }else{
+    if(document.activeElement===last||!container.contains(document.activeElement)){
+     e.preventDefault()
+     first.focus()
+    }
+   }
+  }
   window.addEventListener('keydown',onKey)
-  return ()=>window.removeEventListener('keydown',onKey)
+  return ()=>{
+   window.removeEventListener('keydown',onKey)
+   document.body.style.overflow=prevOverflow
+   setDeleteConfirm(false)
+   setDeleteError('')
+   const target=lastFocusedRef.current&&lastFocusedRef.current.isConnected?lastFocusedRef.current:menuTriggerRef.current
+   target?.focus()
+  }
  },[drawerOpen])
 
  const title=mode===null?nav[page]:modules[mode===-1?c.step:mode]
@@ -138,10 +236,69 @@ function App(){
 
  async function handleMagicLink(e:React.FormEvent){
   e.preventDefault()
-  if(!emailInput.trim())return
+  if(sendingMagicLink||!emailInput.trim())return
+  setSendingMagicLink(true)
   setAuthNotice('Enviando link de acesso…')
-  const {error}=await sendMagicLink(emailInput)
-  setAuthNotice(error?`Erro: ${error}`:'Link enviado! Confira seu e-mail para conectar sua conta.')
+  try{
+   const {error}=await sendMagicLink(emailInput)
+   setAuthNotice(error?`Erro: ${error}`:'Link enviado! Confira seu e-mail para conectar sua conta.')
+  }finally{
+   setSendingMagicLink(false)
+  }
+ }
+
+ async function handleRetrySync(){
+  if(!session?.user)return
+  if(cloudReadyUserId!==session.user.id){
+   await hydrateUser(session.user.id,true)
+   return
+  }
+  setSyncState('syncing')
+  setSyncError('')
+  const res=await pushCloudProgress(session.user.id,readLocalSnapshot(dbRef.current))
+  if(res.ok){
+   setSyncState('synced')
+   setSyncError('')
+  }else{
+   setSyncState('error')
+   setSyncError(res.error||'Não foi possível salvar seu progresso na nuvem.')
+  }
+ }
+
+ async function handleSignOut(){
+  const fresh=await signOutCloud()
+  hydratedUserIdRef.current=null
+  pullInFlightRef.current=null
+  setCloudReadyUserId(null)
+  setSession(null)
+  setSyncState('idle')
+  setSyncError('')
+  setDeleteConfirm(false)
+  setDeleteError('')
+  set(fresh)
+ }
+
+ async function handleDeleteCloudData(){
+  if(!session?.user||deletingCloud)return
+  setDeletingCloud(true)
+  setDeleteError('')
+  const res=await deleteCloudProgress(session.user.id)
+  if(!res.ok){
+   setDeleteError(res.error||'Não foi possível excluir seus dados da nuvem.')
+   setDeletingCloud(false)
+   return
+  }
+  const fresh=await signOutCloud()
+  hydratedUserIdRef.current=null
+  pullInFlightRef.current=null
+  setCloudReadyUserId(null)
+  setSession(null)
+  setSyncState('idle')
+  setSyncError('')
+  setDeleteConfirm(false)
+  setDeletingCloud(false)
+  setAuthNotice('Seus dados da nuvem e deste dispositivo foram excluídos.')
+  set(fresh)
  }
 
  const missionLabel=c.started?'Continuar missão':done?'Repetir missão':'Começar missão'
@@ -194,7 +351,7 @@ function App(){
     <div>
      <button aria-haspopup="dialog" title="Idioma de estudo" onClick={()=>show('Idioma')}><Flag lang={lang}/>{names[lang]}<ChevronDown size={16}/></button>
      <button title="Sequência de prática" aria-label={'Abrir diário. Sequência de '+streak+(streak===1?' dia':' dias')} onClick={()=>go(3)}><Flame fill="currentColor" size={22}/>{streak}</button>
-     <button aria-label="Abrir menu de configurações" aria-expanded={drawerOpen} onClick={()=>setDrawerOpen(true)}><Menu size={20}/></button>
+     <button ref={menuTriggerRef} aria-label="Abrir menu de configurações" aria-expanded={drawerOpen} onClick={()=>setDrawerOpen(true)}><Menu size={20}/></button>
     </div>
    </header>}
 
@@ -251,7 +408,7 @@ function App(){
  </main>
 
  {drawerOpen&&<div className="drawer-backdrop" onClick={()=>setDrawerOpen(false)}>
-  <section className="drawer" role="dialog" aria-modal="true" aria-label="Configurações" onClick={e=>e.stopPropagation()}>
+  <section ref={drawerRef} tabIndex={-1} className="drawer" role="dialog" aria-modal="true" aria-label="Configurações" onClick={e=>e.stopPropagation()}>
    <div className="drawer-top">
     <h2>Configurações</h2>
     <button type="button" className="drawer-close" aria-label="Fechar configurações" onClick={()=>setDrawerOpen(false)}><X size={20}/></button>
@@ -262,14 +419,33 @@ function App(){
     {session?.user ? <div className="cloud-box">
      <div className="cloud-user">
       <b>{session.user.email}</b>
-      <small>{syncState==='syncing'?'Sincronizando…':'Progresso sincronizado na nuvem'}</small>
+      {syncState==='error' ? (
+       <div className="cloud-sync-error" role="alert">
+        <small><AlertTriangle size={14} aria-hidden="true"/> Falha ao sincronizar{syncError?`: ${syncError}`:''}</small>
+        <button type="button" className="ghost-btn cloud-retry-btn" onClick={handleRetrySync}><RefreshCw size={15}/> Tentar novamente</button>
+       </div>
+      ) : (
+       <small>{syncState==='syncing'?'Sincronizando…':syncState==='synced'?'Progresso sincronizado na nuvem':'Aguardando sincronização…'}</small>
+      )}
      </div>
-     <button type="button" className="ghost-btn" onClick={()=>signOutCloud()}><LogOut size={16}/> Sair da conta</button>
+     <button type="button" className="ghost-btn" onClick={handleSignOut}><LogOut size={16}/> Sair da conta</button>
+     {!deleteConfirm ? (
+      <button type="button" className="ghost-btn cloud-danger-btn" onClick={()=>{setDeleteConfirm(true);setDeleteError('')}}><Trash2 size={16}/> Excluir meus dados da nuvem</button>
+     ) : (
+      <div className="cloud-confirm-box" role="alert">
+       <p>Isso apaga permanentemente seu progresso salvo na nuvem e limpa este dispositivo. Essa ação não pode ser desfeita.</p>
+       {deleteError&&<small className="cloud-error-text">{deleteError}</small>}
+       <div className="cloud-confirm-actions">
+        <button type="button" className="ghost-btn cloud-danger-btn" disabled={deletingCloud} onClick={handleDeleteCloudData}>{deletingCloud?'Excluindo…':'Confirmar exclusão'}</button>
+        <button type="button" className="ghost-btn" disabled={deletingCloud} onClick={()=>{setDeleteConfirm(false);setDeleteError('')}}>Cancelar</button>
+       </div>
+      </div>
+     )}
     </div> : supabaseConfigured ? <form className="cloud-form" onSubmit={handleMagicLink}>
      <p>Entre com seu e-mail para sincronizar vocabulário, histórias e sequência entre dispositivos.</p>
-     <input type="email" required placeholder="voce@email.com" value={emailInput} onChange={e=>setEmailInput(e.target.value)}/>
-     <button type="submit" className="cta">Enviar link de acesso</button>
-     {authNotice&&<small>{authNotice}</small>}
+     <input type="email" required placeholder="voce@email.com" value={emailInput} onChange={e=>setEmailInput(e.target.value)} disabled={sendingMagicLink}/>
+     <button type="submit" className="cta" disabled={sendingMagicLink}>{sendingMagicLink?'Enviando…':'Enviar link de acesso'}</button>
+     {authNotice&&<small role="status">{authNotice}</small>}
     </form> : <p className="cloud-muted">Salvamento local ativo neste navegador. Assim que as variáveis do Supabase forem vinculadas na Vercel, o login e a sincronização em nuvem aparecem aqui automaticamente.</p>}
    </div>
 
@@ -289,7 +465,19 @@ function App(){
   </section>
  </div>}
 
- <dialog aria-labelledby="dialog-title" ref={dialog} onCancel={()=>show('')}>
+ <dialog
+  aria-labelledby="dialog-title"
+  ref={dialog}
+  onClose={()=>show('')}
+  onCancel={()=>show('')}
+  onClick={e=>{
+   const el=dialog.current
+   if(!el||e.target!==el)return
+   const rect=el.getBoundingClientRect()
+   const outside=e.clientX<rect.left||e.clientX>rect.right||e.clientY<rect.top||e.clientY>rect.bottom
+   if(outside)show('')
+  }}
+ >
   <button aria-label="Fechar" className="close" onClick={()=>show('')}><X/></button>
   {modal==='finish'?<div className="success"><Check size={56}/><h2 id="dialog-title">{c.log[0]?.mode===-1?'Missão concluída!':'Prática concluída!'}</h2><p>Você registrou uma nova atividade no diário de {names[lang].toLowerCase()}.</p><div className="success-actions"><button className="cta" onClick={()=>{show('');go(3)}}>Abrir diário <ArrowRight size={18}/></button><button className="ghost-btn" onClick={()=>{show('');go(0)}}>Voltar para Hoje</button></div></div>:<><h3 id="dialog-title">{modal}</h3><p>{modal==='Idioma'?'Na versão 1.0 o foco está em Inglês. Espanhol chega em breve.':'Escolha quanto tempo quer praticar por dia.'}</p>{modal==='Idioma'?languages:plans}</>}
  </dialog>

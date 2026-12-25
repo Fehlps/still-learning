@@ -49,6 +49,9 @@ function saveCompletedStory(id: number): number[] {
   if (prev.includes(id)) return prev
   const next = [...prev, id]
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)) } catch { /* ignore */ }
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event('still:progress-changed'))
+  }
   return next
 }
 

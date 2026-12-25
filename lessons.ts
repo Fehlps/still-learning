@@ -206,6 +206,9 @@ export function recordSrs(lang: Lang, word: string, rating: Rating, now = Date.n
     const store = readSrsStore(lang)
     store[word] = computeNextSrs(store[word], rating, now)
     localStorage.setItem(srsKey, JSON.stringify(store))
+    if (typeof window !== 'undefined') {
+      window.dispatchEvent(new Event('still:progress-changed'))
+    }
   } catch { /* Continue in memory */ }
 }
 
