@@ -9,7 +9,7 @@ import {
   type Lang,
   type PhraseExercise,
 } from './lessons'
-import {speakText} from './speech'
+import {speakText, stopSpeech} from './speech'
 
 type Props = {lang:Lang, storageKey:string, onDone:()=>void, label:string, kicker?:ReactNode}
 type Draft = {index:number, words:string[], checked:boolean}
@@ -63,6 +63,8 @@ function Practice({lang, storageKey, onDone, label, kicker, tasks, offset, onInt
   const mistake = answer.findIndex((word,i)=>words[i]!==word)
   const passed = checked && mistake===-1
   const target = lang==='en' ? 'inglês' : 'espanhol'
+
+  useEffect(() => stopSpeech, [])
 
   function save(d:Draft) {
     onInteract()

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { Volume2 } from 'lucide-react'
+import { Loader2, Volume2 } from 'lucide-react'
 import './cards.css'
 import {
   getCachedEnglishCatalog,
@@ -11,7 +11,7 @@ import {
   type Lang,
   type Rating,
 } from './lessons'
-import { speakText, stopSpeech } from './speech'
+import { speakText, stopSpeech, useSpeechStatus } from './speech'
 
 type Props = { lang: Lang; storageKey: string; onDone: () => void; label: string; kicker?: ReactNode }
 
@@ -90,12 +90,14 @@ function Practice({ lang, storageKey, onDone, label, kicker }: Props) {
   const { cards, queue, shown } = session
   const current = queue[0]
   const card = current !== undefined ? cards[current] : undefined
+  const audioKey = card ? `card:${card.word}:${shown ? 'ex' : 'w'}` : undefined
+  const audioState = useSpeechStatus(audioKey)
 
   useEffect(() => {
     if (!card) return
-    speakText(shown ? card.example : card.word, lang)
+    speakText(shown ? card.example : card.word, lang, 0.96, audioKey)
     return stopSpeech
-  }, [card?.word, card?.example, shown, lang])
+  }, [card?.word, card?.example, shown, lang, audioKey])
 
   useEffect(() => {
     const nextIdx = queue[1]
@@ -193,9 +195,11 @@ function Practice({ lang, storageKey, onDone, label, kicker }: Props) {
               type="button"
               className="sl-cards-audio"
               aria-label="Ouvir pronúncia"
-              onClick={() => speakText(shown ? card.example : card.word, lang)}
+              aria-busy={audioState === 'loading'}
+              data-audio-state={audioState}
+              onClick={() => speakText(shown ? card.example : card.word, lang, 0.96, audioKey)}
             >
-              <Volume2 />
+              {audioState === 'loading' ? <Loader2 className="sl-audio-spin" aria-hidden="true" /> : <Volume2 aria-hidden="true" />}
             </button>
           </div>
           <p>{highlightWord(card.example, card.word)}</p>

@@ -1,7 +1,7 @@
-import { useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Sparkles, Volume2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { ArrowLeft, ArrowRight, Check, Loader2, Sparkles, Volume2 } from 'lucide-react'
 import './levelTest.css'
-import { speakText, stopSpeech } from './speech'
+import { speakText, stopSpeech, useSpeechStatus } from './speech'
 import type { Lang } from './lessons'
 
 export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2'
@@ -181,6 +181,10 @@ export default function LevelTest({ lang, onExit, onFinish }: Props) {
 
   const maxScore = questions.reduce((sum, q) => sum + q.weight, 0)
   const q = questions[step]
+  const audioKey = `level:${step}`
+  const audioState = useSpeechStatus(audioKey)
+
+  useEffect(() => stopSpeech, [])
 
   function handleNext() {
     if (picked === null) return
@@ -245,9 +249,12 @@ export default function LevelTest({ lang, onExit, onFinish }: Props) {
           <button
             type="button"
             className="lt-audio-btn"
-            onClick={() => speakText(q.sentence, lang, 0.94)}
+            aria-busy={audioState === 'loading'}
+            data-audio-state={audioState}
+            onClick={() => speakText(q.sentence, lang, 0.94, audioKey)}
           >
-            <Volume2 size={18} /> Ouvir frase
+            {audioState === 'loading' ? <Loader2 size={18} className="sl-audio-spin" aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
+            {audioState === 'loading' ? 'Carregando áudio…' : audioState === 'playing' ? 'Reproduzindo…' : 'Ouvir frase'}
           </button>
         </div>
 

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowLeft, Check, CheckCheck, LockKeyhole, MessageCircle, Volume2 } from 'lucide-react'
+import { ArrowLeft, Check, CheckCheck, Loader2, LockKeyhole, MessageCircle, Volume2 } from 'lucide-react'
 import './stories.css'
-import { speakText, stopSpeech } from './speech'
+import { speakText, stopSpeech, useSpeechStatus } from './speech'
 
 type ChoiceOption = {
   label: string
@@ -203,7 +203,7 @@ function StoryChat({ story, onBack, onDone }: { story: Story; onBack: () => void
 
   useEffect(() => {
     const first = story.steps[0]
-    if (first?.type === 'msg') speakText(first.text, 'en')
+    if (first?.type === 'msg') speakText(first.text, 'en', 0.96, `story:${story.id}:s-0`)
     return stopSpeech
   }, [story])
 
@@ -220,8 +220,9 @@ function StoryChat({ story, onBack, onDone }: { story: Story; onBack: () => void
     const s = story.steps[targetIdx]
     if (!s) return
     if (s.type === 'msg') {
-      setBubbles(prev => [...prev, { id: `s-${targetIdx}`, from: 'mico', text: s.text, pt: s.pt, time: nowTime() }])
-      speakText(s.text, 'en')
+      const bubbleId = `s-${targetIdx}`
+      setBubbles(prev => [...prev, { id: bubbleId, from: 'mico', text: s.text, pt: s.pt, time: nowTime() }])
+      speakText(s.text, 'en', 0.96, `story:${story.id}:${bubbleId}`)
       setStepIdx(targetIdx)
     } else {
       setStepIdx(targetIdx)
@@ -242,7 +243,7 @@ function StoryChat({ story, onBack, onDone }: { story: Story; onBack: () => void
       time: nowTime(),
       feedback: 'ok',
     }
-    speakText(opt.reply, 'en')
+    speakText(opt.reply, 'en', 0.96, `story:${story.id}:${userBubble.id}`)
     const afterIdx = stepIdx + 1
     const afterStep = story.steps[afterIdx]
     if (afterStep?.type === 'msg') {
@@ -290,14 +291,10 @@ function StoryChat({ story, onBack, onDone }: { story: Story; onBack: () => void
                 {b.from === 'user' && <CheckCheck size={14} />}
               </span>
             </button>
-            <button
-              type="button"
-              className="st-say"
-              aria-label="Ouvir mensagem"
-              onClick={() => speakText(b.text, 'en')}
-            >
-              <Volume2 size={15} />
-            </button>
+            <StoryAudioButton
+              audioKey={`story:${story.id}:${b.id}`}
+              text={b.text}
+            />
           </div>
         ))}
         <div ref={endRef} />
@@ -327,5 +324,25 @@ function StoryChat({ story, onBack, onDone }: { story: Story; onBack: () => void
         )}
       </div>
     </section>
+  )
+}
+
+function StoryAudioButton({ audioKey, text }: { audioKey: string; text: string }) {
+  const audioState = useSpeechStatus(audioKey)
+  return (
+    <button
+      type="button"
+      className="st-say"
+      aria-label="Ouvir mensagem"
+      aria-busy={audioState === 'loading'}
+      data-audio-state={audioState}
+      onClick={() => speakText(text, 'en', 0.96, audioKey)}
+    >
+      {audioState === 'loading' ? (
+        <Loader2 size={15} className="sl-audio-spin" aria-hidden="true" />
+      ) : (
+        <Volume2 size={15} aria-hidden="true" />
+      )}
+    </button>
   )
 }

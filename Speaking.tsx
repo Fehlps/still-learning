@@ -1,5 +1,5 @@
 ﻿import {useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode} from 'react'
-import {ArrowRight, Check, Mic, RotateCcw, Square, Volume2} from 'lucide-react'
+import {ArrowRight, Check, Loader2, Mic, RotateCcw, Square, Volume2} from 'lucide-react'
 import './speaking.css'
 import {
   buildSpeakingSession,
@@ -8,7 +8,7 @@ import {
   spanishCatalog,
   type Lang,
 } from './lessons'
-import {speakText, stopSpeech} from './speech'
+import {speakText, stopSpeech, useSpeechStatus} from './speech'
 
 type Props = {lang:Lang, storageKey:string, onDone:()=>void, label:string, kicker?:ReactNode}
 
@@ -133,6 +133,8 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
 }) {
   const Engine = browser.SpeechRecognition || browser.webkitSpeechRecognition
   const target = prompt.target
+  const audioKey = `speak:${index}`
+  const audioState = useSpeechStatus(audioKey)
   const [phase,setPhase] = useState<Phase>('idle')
   const [error,setError] = useState('')
   const [seconds,setSeconds] = useState(0)
@@ -304,8 +306,15 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
       </div>
       <div className="slm-prompt-group">
         <blockquote lang={lang} aria-live="polite">{target}</blockquote>
-        <button type="button" className="slm-model-audio" onClick={()=>speakText(target, lang, 0.93)}>
-          <Volume2/>Ouvir pronúncia modelo
+        <button
+          type="button"
+          className="slm-model-audio"
+          aria-busy={audioState === 'loading'}
+          data-audio-state={audioState}
+          onClick={()=>speakText(target, lang, 0.93, audioKey)}
+        >
+          {audioState === 'loading' ? <Loader2 className="sl-audio-spin" aria-hidden="true"/> : <Volume2 aria-hidden="true"/>}
+          {audioState === 'loading' ? 'Carregando áudio…' : audioState === 'playing' ? 'Reproduzindo…' : 'Ouvir pronúncia modelo'}
         </button>
       </div>
     </div>
