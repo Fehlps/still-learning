@@ -2,6 +2,41 @@ import { ankiDecks } from './ankiDecks'
 
 export type Lang = 'en' | 'es'
 export type Rating = 'again' | 'partial' | 'easy'
+export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2'
+
+export const CEFR_VOCAB_START: Record<CefrLevel, number> = {
+  A1: 0,
+  A2: 600,
+  B1: 1200,
+  B2: 2400,
+}
+
+export function missionSizesForGoal(minutes: number): { cards: number; phrases: number; speaking: number } {
+  if (minutes === 5) return { cards: 4, phrases: 2, speaking: 2 }
+  if (minutes === 15) return { cards: 6, phrases: 3, speaking: 2 }
+  if (minutes === 20) return { cards: 10, phrases: 4, speaking: 3 }
+  return { cards: 6, phrases: 3, speaking: 2 }
+}
+
+export function clearLangSessionCaches(lang: Lang): void {
+  const keys = [
+    `still:practice-v1:${lang}:mission:0`,
+    `still:practice-v1:${lang}:mission:1`,
+    `still:practice-v1:${lang}:mission:2`,
+    `still:practice-v1:${lang}:mission:2:phrase`,
+    `still:practice-v1:${lang}:solo:0`,
+    `still:practice-v1:${lang}:solo:1`,
+    `still:practice-v1:${lang}:solo:2`,
+    `still:practice-v1:${lang}:solo:2:phrase`,
+    `still:phrase-lesson:${lang}`,
+    `still:speak-lesson:${lang}`,
+  ]
+  try {
+    for (const key of keys) {
+      localStorage.removeItem(key)
+    }
+  } catch { /* ignore */ }
+}
 
 export type CardItem = {
   word: string
@@ -18,6 +53,8 @@ export type PhraseExercise = {
   answer: string[]
   bank: string[]
   parts?: string[]
+  ending?: string
+  hint?: string
   note: string
 }
 
@@ -75,19 +112,25 @@ export const fallbackEnglishCatalog: CardItem[] = ankiDecks.flatMap(d =>
 
 const starterPhrases: Record<Lang, PhraseExercise[]> = {
   en: [
-    { pt: 'O mercado está aberto.', answer: ['The', 'market', 'is', 'open'], bank: ['open', 'park', 'is', 'The', 'closed', 'market'], note: '“Open” significa aberto. “Closed” significa fechado.' },
-    { pt: 'Meu amigo está no café.', answer: ['friend', 'café'], parts: ['My', 'is at the', ''], bank: ['market', 'café', 'park', 'friend'], note: '“My friend” é meu amigo. “At the café” indica onde ele está.' },
-    { pt: 'Nós caminhamos até o parque.', answer: ['We', 'walk', 'to', 'the', 'park'], bank: ['the', 'market', 'walk', 'park', 'We', 'from', 'to'], note: '“To” indica o destino. “From” indica a origem.' },
+    { pt: 'O mercado está aberto.', answer: ['The', 'market', 'is', 'open'], bank: ['open', 'park', 'is', 'The', 'closed', 'market'], ending: '.', hint: 'Dica: comece pelo sujeito e verifique o adjetivo no final.', note: '“Open” significa aberto. “Closed” significa fechado.' },
+    { pt: 'Meu amigo está no café.', answer: ['friend', 'café'], parts: ['My', 'is at the', ''], bank: ['market', 'café', 'park', 'friend'], ending: '.', hint: 'Dica: observe quem está na frase e o local onde ele está.', note: '“My friend” é meu amigo. “At the café” indica onde ele está.' },
+    { pt: 'Nós caminhamos até o parque.', answer: ['We', 'walk', 'to', 'the', 'park'], bank: ['the', 'market', 'walk', 'park', 'We', 'from', 'to'], ending: '.', hint: 'Dica: preste atenção na preposição que indica destino.', note: '“To” indica o destino. “From” indica a origem.' },
+    { pt: 'O parque fica perto do café?', answer: ['near'], parts: ['Is the park', 'the café'], bank: ['near', 'closed', 'open', 'walk'], ending: '?', hint: 'Dica: procure a palavra que significa “perto”.', note: '“Near” significa perto.' },
   ],
   es: [
-    { pt: 'O mercado está aberto.', answer: ['El', 'mercado', 'está', 'abierto'], bank: ['abierto', 'parque', 'está', 'El', 'cerrado', 'mercado'], note: '“Abierto” significa aberto. “Cerrado” significa fechado.' },
-    { pt: 'Meu amigo está no café.', answer: ['amigo', 'café'], parts: ['Mi', 'está en el', ''], bank: ['mercado', 'café', 'parque', 'amigo'], note: '“Mi amigo” é meu amigo. “En el café” indica onde ele está.' },
-    { pt: 'Nós caminhamos até o parque.', answer: ['Caminamos', 'al', 'parque'], bank: ['parque', 'del', 'mercado', 'Caminamos', 'al'], note: '“Al” combina “a” e “el” e indica o destino. “Del” indica a origem.' },
+    { pt: 'O mercado está aberto.', answer: ['El', 'mercado', 'está', 'abierto'], bank: ['abierto', 'parque', 'está', 'El', 'cerrado', 'mercado'], ending: '.', hint: 'Dica: comece pelo sujeito e verifique o adjetivo no final.', note: '“Abierto” significa aberto. “Cerrado” significa fechado.' },
+    { pt: 'Meu amigo está no café.', answer: ['amigo', 'café'], parts: ['Mi', 'está en el', ''], bank: ['mercado', 'café', 'parque', 'amigo'], ending: '.', hint: 'Dica: observe quem está na frase e o local onde ele está.', note: '“Mi amigo” é meu amigo. “En el café” indica onde ele está.' },
+    { pt: 'Nós caminhamos até o parque.', answer: ['Caminamos', 'al', 'parque'], bank: ['parque', 'del', 'mercado', 'Caminamos', 'al'], ending: '.', hint: 'Dica: preste atenção na contração que indica destino.', note: '“Al” combina “a” e “el” e indica o destino. “Del” indica a origem.' },
+    { pt: 'Onde fica o parque?', answer: ['parque'], parts: ['¿Dónde está el', ''], bank: ['parque', 'mercado', 'amigo', 'café'], ending: '?', hint: 'Dica: procure o local mencionado na tradução.', note: '“Parque” significa parque.' },
   ],
 }
 
 let cachedCatalog: CardItem[] | null = null
 let catalogPromise: Promise<CardItem[]> | null = null
+
+export function isEnglishCatalogLoaded(): boolean {
+  return cachedCatalog !== null
+}
 
 export function getCachedEnglishCatalog(): CardItem[] {
   return cachedCatalog ?? fallbackEnglishCatalog
@@ -125,48 +168,80 @@ export function readSrsStore(lang: Lang): Record<string, SrsRecord> {
   }
 }
 
-export function recordSrs(lang: Lang, word: string, rating: Rating) {
+export function computeNextSrs(prev: SrsRecord | undefined, rating: Rating, now = Date.now()): SrsRecord {
+  const base = prev ?? { reps: 0, interval: 0, ease: 2.5, lastRating: rating, nextDue: now }
+  const day = 86_400_000
+  let reps = base.reps
+  let interval = base.interval
+  let ease = base.ease
+  if (rating === 'again') {
+    reps = 0
+    interval = 0.01
+    ease = Math.max(1.3, Number((ease - 0.2).toFixed(4)))
+  } else if (rating === 'partial') {
+    reps = reps + 1
+    interval = reps === 1 ? 1 : Math.max(1, Math.round(interval * 1.2))
+    ease = Math.max(1.3, Number((ease - 0.1).toFixed(4)))
+  } else {
+    reps = reps + 1
+    interval = reps === 1 ? 3 : Math.max(3, Math.round(interval * ease))
+    ease = Math.min(3.0, Number((ease + 0.1).toFixed(4)))
+  }
+  return { reps, interval, ease, lastRating: rating, nextDue: now + interval * day }
+}
+
+export function formatSrsInterval(days: number): string {
+  if (days < 1) return 'Rever logo'
+  const rounded = Math.round(days)
+  if (rounded === 1) return '1 dia'
+  if (rounded < 14) return `${rounded} dias`
+  if (rounded < 30) return `${Math.round(rounded / 7)} sem.`
+  const months = Math.max(1, Math.round(rounded / 30))
+  return months === 1 ? '1 mês' : `${months} meses`
+}
+
+export function recordSrs(lang: Lang, word: string, rating: Rating, now = Date.now()) {
   const srsKey = `still:srs-v1:${lang}`
   try {
     const store = readSrsStore(lang)
-    const prev = store[word] ?? { reps: 0, interval: 0, ease: 2.5, lastRating: rating, nextDue: Date.now() }
-    const day = 86_400_000
-    let reps = prev.reps
-    let interval = prev.interval
-    let ease = prev.ease
-    if (rating === 'again') {
-      reps = 0
-      interval = 0.01
-      ease = Math.max(1.3, ease - 0.2)
-    } else if (rating === 'partial') {
-      reps = reps + 1
-      interval = reps === 1 ? 1 : Math.max(1, Math.round(interval * 1.2))
-      ease = Math.max(1.3, ease - 0.1)
-    } else {
-      reps = reps + 1
-      interval = reps === 1 ? 3 : Math.max(3, Math.round(interval * ease))
-      ease = Math.min(3.0, ease + 0.1)
-    }
-    store[word] = { reps, interval, ease, lastRating: rating, nextDue: Date.now() + interval * day }
+    store[word] = computeNextSrs(store[word], rating, now)
     localStorage.setItem(srsKey, JSON.stringify(store))
   } catch { /* Continue in memory */ }
 }
 
-function readVocabStart(lang: Lang): number {
+export function recordSrsForSession(
+  lang: Lang,
+  word: string,
+  rating: Rating,
+  recordedWords: string[],
+  now = Date.now()
+): { recorded: boolean; recordedWords: string[] } {
+  if (recordedWords.includes(word)) {
+    return { recorded: false, recordedWords }
+  }
+  recordSrs(lang, word, rating, now)
+  return { recorded: true, recordedWords: [...recordedWords, word] }
+}
+
+export function readVocabStart(lang: Lang): number {
   try {
     const saved = JSON.parse(localStorage.getItem('still.v1') || 'null')
-    const lvl = saved?.[lang]?.level
-    if (lvl === 'A2') return 600
-    if (lvl === 'B1') return 1200
-    if (lvl === 'B2') return 2400
+    const lvl = saved?.[lang]?.level as CefrLevel | undefined
+    if (lvl && lvl in CEFR_VOCAB_START) return CEFR_VOCAB_START[lvl]
   } catch { /* ignore */ }
   return 0
+}
+
+function resolveVocabStart(catalogLength: number, lang: Lang, size: number): number {
+  return catalogLength > 100
+    ? Math.min(readVocabStart(lang), Math.max(0, catalogLength - size))
+    : 0
 }
 
 export function selectVocabSession(catalog: CardItem[], lang: Lang, size = 6): CardItem[] {
   const store = readSrsStore(lang)
   const now = Date.now()
-  const startAt = catalog.length > 100 ? Math.min(readVocabStart(lang), Math.max(0, catalog.length - size)) : 0
+  const startAt = resolveVocabStart(catalog.length, lang, size)
   const due: CardItem[] = []
   const fresh: CardItem[] = []
   for (let idx = 0; idx < catalog.length; idx++) {
@@ -177,7 +252,61 @@ export function selectVocabSession(catalog: CardItem[], lang: Lang, size = 6): C
   }
   due.sort((a, b) => (store[a.word]?.nextDue ?? 0) - (store[b.word]?.nextDue ?? 0))
   const picked = [...due, ...fresh].slice(0, size)
-  return picked.length ? picked : catalog.slice(startAt, startAt + size)
+  if (picked.length) return picked
+  return [...catalog]
+    .sort((a, b) => (store[a.word]?.nextDue ?? Infinity) - (store[b.word]?.nextDue ?? Infinity))
+    .slice(0, size)
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+function buildInflectionPattern(word: string): string {
+  const trimmed = word.trim()
+  const escaped = escapeRegExp(trimmed)
+  const variants = [`${escaped}(?:s|es|ed|d|ing|er|est|ly|n)`]
+
+  if (trimmed.length >= 3 && /e$/i.test(trimmed)) {
+    variants.push(`${escapeRegExp(trimmed.slice(0, -1))}(?:ed|ing|er|est|es|s)`)
+  }
+  if (trimmed.length >= 3 && /y$/i.test(trimmed)) {
+    variants.push(`${escapeRegExp(trimmed.slice(0, -1))}(?:ies|ied|ier|iest|ily)`)
+  }
+  if (trimmed.length >= 3 && /[bcdfghjklmnpqrstvwxz]$/i.test(trimmed)) {
+    const last = escapeRegExp(trimmed.slice(-1))
+    variants.push(`${escaped}${last}(?:ed|ing|er|est)`)
+  }
+
+  return variants.join('|')
+}
+
+export function matchTargetWord(sentence: string, word: string): { word: string; index: number } | null {
+  const target = word.trim()
+  if (!target) return null
+  const exactRegex = new RegExp(`(?<!\\p{L})(${escapeRegExp(target)})(?!\\p{L})`, 'iu')
+  let match = exactRegex.exec(sentence)
+  if (!match) {
+    const inflectedRegex = new RegExp(`(?<!\\p{L})(${buildInflectionPattern(target)})(?!\\p{L})`, 'iu')
+    match = inflectedRegex.exec(sentence)
+  }
+  if (!match || match.index === undefined) return null
+  return { word: match[1], index: match.index }
+}
+
+function capitalizeFirst(value: string): string {
+  return value ? value.charAt(0).toUpperCase() + value.slice(1) : value
+}
+
+function buildSafePhraseHint(card: CardItem, targetWord: string): string {
+  const meaning = card.meaning.trim()
+  const lowerMeaning = meaning.toLowerCase()
+  const lowerTarget = targetWord.toLowerCase()
+  const lowerWord = card.word.trim().toLowerCase()
+  if (meaning && !lowerMeaning.includes(lowerTarget) && !lowerMeaning.includes(lowerWord)) {
+    return `Dica: procure a palavra que significa “${meaning}”.`
+  }
+  return 'Dica: releia a tradução em português e observe o contexto da frase.'
 }
 
 function deterministicShuffle<T>(arr: T[], seed: number): T[] {
@@ -191,25 +320,33 @@ function deterministicShuffle<T>(arr: T[], seed: number): T[] {
   return copy
 }
 
-export function buildPhraseSession(catalog: CardItem[], lang: Lang, lessonOffset = 0): PhraseExercise[] {
+export function buildPhraseSession(catalog: CardItem[], lang: Lang, lessonOffset = 0, size = 3): PhraseExercise[] {
   const studiedCount = Object.keys(readSrsStore(lang)).length
-  const baseIdx = Math.max(0, (studiedCount >= 6 ? studiedCount - 6 : 0) + lessonOffset * 3)
+  const startAt = resolveVocabStart(catalog.length, lang, size)
+  const baseIdx = startAt + Math.max(0, (studiedCount >= 6 ? studiedCount - 6 : 0) + lessonOffset * size)
   const generated: PhraseExercise[] = []
 
-  for (let i = 0; i < catalog.length && generated.length < 3; i++) {
+  for (let i = 0; i < catalog.length && generated.length < size; i++) {
     const idx = (baseIdx + i) % catalog.length
     const card = catalog[idx]
-    const cleanSentence = card.example.replace(/[.!?]+$/, '').trim()
-    const regex = new RegExp(`(?<!\\p{L})(${card.word.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})(?!\\p{L})`, 'iu')
-    const match = cleanSentence.match(regex)
-    if (!match || match.index === undefined) continue
-    const targetWord = match[1]
-    const before = cleanSentence.slice(0, match.index).trim()
-    const after = cleanSentence.slice(match.index + targetWord.length).trim()
+    const trimmedExample = card.example.trim()
+    const punctMatch = trimmedExample.match(/([.!?]+)$/)
+    const ending = punctMatch ? punctMatch[1] : '.'
+    const cleanSentence = trimmedExample.replace(/[.!?]+$/, '').trim()
+    const matched = matchTargetWord(cleanSentence, card.word)
+    if (!matched) continue
+    const targetWord = matched.word
+    const before = cleanSentence.slice(0, matched.index).trim()
+    const after = cleanSentence.slice(matched.index + targetWord.length).trim()
+    const capitalizeBank = before === '' && /^\p{Lu}/u.test(targetWord)
     const distractors: string[] = []
-    for (let d = 1; d < 20 && distractors.length < 3; d++) {
-      const candidate = catalog[(idx + d * 3) % catalog.length].word
-      if (candidate.toLowerCase() !== targetWord.toLowerCase() && !distractors.includes(candidate)) {
+    for (let d = 1; d < catalog.length && distractors.length < 3; d++) {
+      const rawCandidate = catalog[(idx + d * 3) % catalog.length].word
+      const candidate = capitalizeBank ? capitalizeFirst(rawCandidate) : rawCandidate
+      if (
+        candidate.toLowerCase() !== targetWord.toLowerCase() &&
+        !distractors.some(x => x.toLowerCase() === candidate.toLowerCase())
+      ) {
         distractors.push(candidate)
       }
     }
@@ -217,19 +354,22 @@ export function buildPhraseSession(catalog: CardItem[], lang: Lang, lessonOffset
       pt: card.translation,
       answer: [targetWord],
       parts: [before, after],
+      ending,
       bank: deterministicShuffle([targetWord, ...distractors], idx),
+      hint: buildSafePhraseHint(card, targetWord),
       note: `“${targetWord}” significa ${card.meaning}. ${card.usage}`,
     })
   }
 
-  return generated.length === 3 ? generated : starterPhrases[lang]
+  return generated.length === size ? generated : starterPhrases[lang].slice(0, size)
 }
 
-export function buildSpeakingSession(catalog: CardItem[], lang: Lang, lessonOffset = 0): { title: string; target: string }[] {
+export function buildSpeakingSession(catalog: CardItem[], lang: Lang, lessonOffset = 0, size = 2): { title: string; target: string }[] {
   const studiedCount = Object.keys(readSrsStore(lang)).length
-  const baseIdx = Math.max(0, (studiedCount >= 6 ? studiedCount - 6 : 0) + lessonOffset * 2)
+  const startAt = resolveVocabStart(catalog.length, lang, size)
+  const baseIdx = startAt + Math.max(0, (studiedCount >= 6 ? studiedCount - 6 : 0) + lessonOffset * size)
   const picks: { title: string; target: string }[] = []
-  for (let i = 0; i < catalog.length && picks.length < 3; i++) {
+  for (let i = 0; i < catalog.length && picks.length < size; i++) {
     const card = catalog[(baseIdx + i * 2) % catalog.length]
     if (card.example.length >= 16 && card.example.length <= 72) {
       picks.push({
@@ -238,10 +378,10 @@ export function buildSpeakingSession(catalog: CardItem[], lang: Lang, lessonOffs
       })
     }
   }
-  return picks.length >= 2
-    ? picks
-    : [
-        { title: 'Combine um encontro', target: lang === 'en' ? 'Meet me at the café near the park.' : 'Nos vemos en el café cerca del parque.' },
-        { title: 'Diga onde está seu amigo', target: lang === 'en' ? 'My friend is at the market.' : 'Mi amigo está en el mercado.' },
-      ]
+  const fallback = [
+    { title: 'Combine um encontro', target: lang === 'en' ? 'Meet me at the café near the park.' : 'Nos vemos en el café cerca del parque.' },
+    { title: 'Diga onde está seu amigo', target: lang === 'en' ? 'My friend is at the market.' : 'Mi amigo está en el mercado.' },
+    { title: 'Conte seu plano de hoje', target: lang === 'en' ? 'We walk to the park every morning.' : 'Caminamos al parque todas las mañanas.' },
+  ]
+  return picks.length >= size ? picks : fallback.slice(0, size)
 }

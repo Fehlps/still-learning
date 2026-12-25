@@ -1,128 +1,2082 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 
-const raw = JSON.parse(readFileSync('public/anki-4000.json', 'utf8'))
+const stories = [
+  // ===================== A1 (1-6) =====================
+  {
+    id: 1,
+    level: 'A1',
+    title: 'Morning Coffee',
+    words: ['coffee', 'milk', 'pastry', 'please'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Good morning! I just arrived at our favorite coffee shop.',
+        pt: 'Bom dia! Acabei de chegar na nossa cafeteria favorita.',
+        focus: 'coffee',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'The line is short today. What would you like to drink?',
+        pt: 'A fila está curta hoje. O que você gostaria de beber?',
+      },
+      {
+        type: 'choice',
+        prompt: 'Como você pede um café com leite de forma educada?',
+        options: [
+          {
+            label: 'A hot coffee with milk, please.',
+            reply: 'A hot coffee with milk, please.',
+            replyPt: 'Um café quente com leite, por favor.',
+            correct: true,
+          },
+          {
+            label: 'I sleep at eight o’clock.',
+            reply: 'I sleep at eight o’clock.',
+            replyPt: 'Eu durmo às oito horas.',
+            wrongHintPt: 'Essa frase fala sobre dormir. Escolha a opção que pede uma bebida.',
+            correct: false,
+          },
+          {
+            label: 'The table is very blue.',
+            reply: 'The table is very blue.',
+            replyPt: 'A mesa é muito azul.',
+            wrongHintPt: 'Isso descreve uma mesa, não um pedido de café.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Great choice! They also have warm croissants and banana bread. Want a pastry?',
+        pt: 'Ótima escolha! Eles também têm croissants quentinhos e bolo de banana. Quer um salgado ou doce?',
+        focus: 'pastry',
+      },
+      {
+        type: 'choice',
+        prompt: 'Aceite o croissant e agradeça ao Crux:',
+        options: [
+          {
+            label: 'Yes, a warm croissant sounds great. Thank you!',
+            reply: 'Yes, a warm croissant sounds great. Thank you!',
+            replyPt: 'Sim, um croissant quentinho parece ótimo. Obrigado!',
+            correct: true,
+          },
+          {
+            label: 'My shoes are in the car.',
+            reply: 'My shoes are in the car.',
+            replyPt: 'Meus sapatos estão no carro.',
+            wrongHintPt: 'Essa resposta muda totalmente de assunto. Tente aceitar o croissant.',
+            correct: false,
+          },
+          {
+            label: 'Where is the train station?',
+            reply: 'Where is the train station?',
+            replyPt: 'Onde fica a estação de trem?',
+            wrongHintPt: 'Aqui o Crux ofereceu comida — responda sobre o croissant.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Order placed! Grab a seat by the window and I will bring our cups.',
+        pt: 'Pedido feito! Pega um lugar perto da janela que eu levo nossas xícaras.',
+      },
+    ],
+  },
+  {
+    id: 2,
+    level: 'A1',
+    title: 'Checking In',
+    words: ['room', 'passport', 'key', 'floor'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Welcome to the hotel! We finally made it after a long trip.',
+        pt: 'Bem-vindo ao hotel! Finalmente chegamos depois de uma viagem longa.',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'The receptionist is asking for your reservation name and passport.',
+        pt: 'A recepcionista está pedindo o nome da sua reserva e seu passaporte.',
+        focus: 'passport',
+      },
+      {
+        type: 'choice',
+        prompt: 'Como você entrega seu passaporte na recepção?',
+        options: [
+          {
+            label: 'Here is my passport. I have a reservation for two nights.',
+            reply: 'Here is my passport. I have a reservation for two nights.',
+            replyPt: 'Aqui está meu passaporte. Tenho uma reserva para duas noites.',
+            correct: true,
+          },
+          {
+            label: 'I like sunny beaches in July.',
+            reply: 'I like sunny beaches in July.',
+            replyPt: 'Eu gosto de praias ensolaradas em julho.',
+            wrongHintPt: 'Você precisa confirmar a reserva e entregar o passaporte.',
+            correct: false,
+          },
+          {
+            label: 'The soup is too salty today.',
+            reply: 'The soup is too salty today.',
+            replyPt: 'A sopa está muito salgada hoje.',
+            wrongHintPt: 'Essa frase é de restaurante, não de check-in em hotel.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'She handed us the room key. Our room is on the fourth floor.',
+        pt: 'Ela nos entregou a chave do quarto. Nosso quarto fica no quarto andar.',
+        focus: 'floor',
+      },
+      {
+        type: 'choice',
+        prompt: 'Pergunte onde fica o elevador:',
+        options: [
+          {
+            label: 'Excuse me, where is the elevator?',
+            reply: 'Excuse me, where is the elevator?',
+            replyPt: 'Com licença, onde fica o elevador?',
+            correct: true,
+          },
+          {
+            label: 'How much is this red apple?',
+            reply: 'How much is this red apple?',
+            replyPt: 'Quanto custa esta maçã vermelha?',
+            wrongHintPt: 'Tente perguntar pela localização do elevador ("elevator").',
+            correct: false,
+          },
+          {
+            label: 'I forgot my umbrella at school.',
+            reply: 'I forgot my umbrella at school.',
+            replyPt: 'Esqueci meu guarda-chuva na escola.',
+            wrongHintPt: 'Essa frase não pergunta como subir para o quarto andar.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Right around the corner! Let us drop our bags and rest for a bit.',
+        pt: 'Logo ali na esquina do corredor! Vamos deixar as malas e descansar um pouco.',
+      },
+    ],
+  },
+  {
+    id: 3,
+    level: 'A1',
+    title: 'Catching the Bus',
+    words: ['bus', 'stop', 'ticket', 'street'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'We need to take the downtown bus to the museum.',
+        pt: 'Precisamos pegar o ônibus do centro até o museu.',
+        focus: 'bus',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Look at the map. Do you see the bus stop near Main Street?',
+        pt: 'Olhe o mapa. Você vê o ponto de ônibus perto da Main Street?',
+        focus: 'stop',
+      },
+      {
+        type: 'choice',
+        prompt: 'Confirme que você vê o ponto atravessando a rua:',
+        options: [
+          {
+            label: 'Yes, it is right across the street!',
+            reply: 'Yes, it is right across the street!',
+            replyPt: 'Sim, fica bem do outro lado da rua!',
+            correct: true,
+          },
+          {
+            label: 'No, I ate pasta for dinner.',
+            reply: 'No, I ate pasta for dinner.',
+            replyPt: 'Não, eu comi macarrão no jantar.',
+            wrongHintPt: 'Responda sobre onde está o ponto de ônibus ("bus stop").',
+            correct: false,
+          },
+          {
+            label: 'My brother plays guitar.',
+            reply: 'My brother plays guitar.',
+            replyPt: 'Meu irmão toca violão.',
+            wrongHintPt: 'Essa resposta não tem relação com a localização do ponto.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'The bus is coming! Do you have a ticket or a transit card?',
+        pt: 'O ônibus está vindo! Você tem passagem ou cartão de transporte?',
+        focus: 'ticket',
+      },
+      {
+        type: 'choice',
+        prompt: 'Diga que você já tem o cartão pronto na mão:',
+        options: [
+          {
+            label: 'I have my transit card right here.',
+            reply: 'I have my transit card right here.',
+            replyPt: 'Estou com meu cartão de transporte bem aqui.',
+            correct: true,
+          },
+          {
+            label: 'The museum closes on Mondays.',
+            reply: 'The museum closes on Mondays.',
+            replyPt: 'O museu fecha às segundas-feiras.',
+            wrongHintPt: 'O Crux perguntou se você tem a passagem ou cartão.',
+            correct: false,
+          },
+          {
+            label: 'It is raining very hard.',
+            reply: 'It is raining very hard.',
+            replyPt: 'Está chovendo muito forte.',
+            wrongHintPt: 'Foque em responder sobre o cartão de transporte.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Awesome, let us hop on! We will be at the museum in ten minutes.',
+        pt: 'Maravilha, vamos subir! Chegaremos ao museu em dez minutos.',
+      },
+    ],
+  },
+  {
+    id: 4,
+    level: 'A1',
+    title: 'At the Grocery Store',
+    words: ['bread', 'fresh', 'bag', 'pay'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Let us pick up a few things for dinner tonight.',
+        pt: 'Vamos pegar algumas coisas para o jantar de hoje à noite.',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I grabbed fresh tomatoes and cheese. Can you get some bread?',
+        pt: 'Eu peguei tomates frescos e queijo. Você pode pegar pão?',
+        focus: 'bread',
+      },
+      {
+        type: 'choice',
+        prompt: 'Diga que vai pegar um pão fresco na padaria do mercado:',
+        options: [
+          {
+            label: 'Sure, I will grab a fresh loaf of bread.',
+            reply: 'Sure, I will grab a fresh loaf of bread.',
+            replyPt: 'Claro, vou pegar um pão fresco.',
+            correct: true,
+          },
+          {
+            label: 'The movie starts at nine.',
+            reply: 'The movie starts at nine.',
+            replyPt: 'O filme começa às nove.',
+            wrongHintPt: 'O Crux pediu para você pegar pão ("bread").',
+            correct: false,
+          },
+          {
+            label: 'I need a new notebook.',
+            reply: 'I need a new notebook.',
+            replyPt: 'Preciso de um caderno novo.',
+            wrongHintPt: 'Estamos montando a compra do jantar — escolha a opção sobre o pão.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Perfect! Now we are at the checkout. Ready to pay by card?',
+        pt: 'Perfeito! Agora estamos no caixa. Pronto para pagar com cartão?',
+        focus: 'pay',
+      },
+      {
+        type: 'choice',
+        prompt: 'Confirme o pagamento e diga que trouxe sacola reutilizável:',
+        options: [
+          {
+            label: 'Yes, I can pay by card, and I brought a reusable bag.',
+            reply: 'Yes, I can pay by card, and I brought a reusable bag.',
+            replyPt: 'Sim, posso pagar com cartão e trouxe uma sacola reutilizável.',
+            correct: true,
+          },
+          {
+            label: 'My dog loves to run outside.',
+            reply: 'My dog loves to run outside.',
+            replyPt: 'Meu cachorro adora correr lá fora.',
+            wrongHintPt: 'Responda sobre pagar no caixa e usar a sacola.',
+            correct: false,
+          },
+          {
+            label: 'The kitchen window is open.',
+            reply: 'The kitchen window is open.',
+            replyPt: 'A janela da cozinha está aberta.',
+            wrongHintPt: 'Escolha a frase que confirma o pagamento com cartão.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'All set! Dinner is going to be simple and delicious.',
+        pt: 'Tudo certo! O jantar vai ser simples e delicioso.',
+      },
+    ],
+  },
+  {
+    id: 5,
+    level: 'A1',
+    title: 'A Sunny Park Walk',
+    words: ['park', 'weather', 'bench', 'walk'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'What a nice Saturday! The weather is warm and sunny today.',
+        pt: 'Que sábado gostoso! O tempo está quente e ensolarado hoje.',
+        focus: 'weather',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Do you want to walk around the lake or sit on a bench first?',
+        pt: 'Você quer caminhar ao redor do lago ou sentar em um banco primeiro?',
+        focus: 'bench',
+      },
+      {
+        type: 'choice',
+        prompt: 'Sugira caminhar primeiro ao redor do lago:',
+        options: [
+          {
+            label: 'Let us walk around the lake first!',
+            reply: 'Let us walk around the lake first!',
+            replyPt: 'Vamos caminhar ao redor do lago primeiro!',
+            correct: true,
+          },
+          {
+            label: 'I forgot my password at work.',
+            reply: 'I forgot my password at work.',
+            replyPt: 'Esqueci minha senha no trabalho.',
+            wrongHintPt: 'O Crux deu duas opções no parque: caminhar ou sentar.',
+            correct: false,
+          },
+          {
+            label: 'The coffee is cold now.',
+            reply: 'The coffee is cold now.',
+            replyPt: 'O café está frio agora.',
+            wrongHintPt: 'Escolha a resposta que convida para a caminhada.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Sounds good! Look at all the people riding bikes and walking their dogs.',
+        pt: 'Parece ótimo! Olha quanta gente andando de bicicleta e passeando com cachorros.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Comente que você adora vir ao parque nos fins de semana:',
+        options: [
+          {
+            label: 'I love coming to this park on weekends.',
+            reply: 'I love coming to this park on weekends.',
+            replyPt: 'Eu adoro vir a este parque nos fins de semana.',
+            correct: true,
+          },
+          {
+            label: 'Please close the bedroom door.',
+            reply: 'Please close the bedroom door.',
+            replyPt: 'Por favor, feche a porta do quarto.',
+            wrongHintPt: 'Estamos conversando sobre o parque — escolha a frase que combina com o passeio.',
+            correct: false,
+          },
+          {
+            label: 'He has three green pencils.',
+            reply: 'He has three green pencils.',
+            replyPt: 'Ele tem três lápis verdes.',
+            wrongHintPt: 'Essa frase não tem ligação com o passeio no parque.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Me too! After the walk, let us grab some ice cream near the gate.',
+        pt: 'Eu também! Depois da caminhada, vamos tomar um sorvete perto do portão.',
+      },
+    ],
+  },
+  {
+    id: 6,
+    level: 'A1',
+    title: 'Ordering Lunch',
+    words: ['menu', 'salad', 'water', 'bill'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I am starving! Let us look at the lunch menu together.',
+        pt: 'Estou morrendo de fome! Vamos olhar o cardápio de almoço juntos.',
+        focus: 'menu',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I think I will get the grilled chicken sandwich. What about you?',
+        pt: 'Acho que vou pedir o sanduíche de frango grelhado. E você?',
+      },
+      {
+        type: 'choice',
+        prompt: 'Peça uma salada e um copo de água:',
+        options: [
+          {
+            label: 'I would like a fresh salad and a glass of water.',
+            reply: 'I would like a fresh salad and a glass of water.',
+            replyPt: 'Eu gostaria de uma salada fresca e um copo de água.',
+            correct: true,
+          },
+          {
+            label: 'The library is on the left.',
+            reply: 'The library is on the left.',
+            replyPt: 'A biblioteca fica à esquerda.',
+            wrongHintPt: 'O Crux perguntou o que você vai pedir para almoçar.',
+            correct: false,
+          },
+          {
+            label: 'My phone battery is low.',
+            reply: 'My phone battery is low.',
+            replyPt: 'A bateria do meu celular está baixa.',
+            wrongHintPt: 'Escolha a opção que faz seu pedido de almoço.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'That lunch was delicious! We should head back to work soon.',
+        pt: 'Esse almoço estava delicioso! Precisamos voltar ao trabalho logo.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Como você pede a conta educadamente?',
+        options: [
+          {
+            label: 'Could we have the bill, please?',
+            reply: 'Could we have the bill, please?',
+            replyPt: 'Poderia trazer a conta, por favor?',
+            correct: true,
+          },
+          {
+            label: 'Can I open the window?',
+            reply: 'Can I open the window?',
+            replyPt: 'Posso abrir a janela?',
+            wrongHintPt: 'Para encerrar o almoço e pagar, peça a conta ("the bill").',
+            correct: false,
+          },
+          {
+            label: 'What time does the plane land?',
+            reply: 'What time does the plane land?',
+            replyPt: 'Que horas o avião pousa?',
+            wrongHintPt: 'Essa pergunta é sobre um voo, não sobre a conta do restaurante.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Here comes the waiter with the bill. Thanks for joining me for lunch!',
+        pt: 'Lá vem o garçom com a conta. Obrigado por almoçar comigo!',
+      },
+    ],
+  },
 
-const levels = [
-  { id: 'A1', label: 'A1 · Iniciante', range: [1, 25] },
-  { id: 'A2', label: 'A2 · Básico', range: [26, 50] },
-  { id: 'B1', label: 'B1 · Intermediário', range: [51, 75] },
-  { id: 'B2', label: 'B2 · Avançado', range: [76, 100] },
+  // ===================== A2 (7-12) =====================
+  {
+    id: 7,
+    level: 'A2',
+    title: 'The Delayed Train',
+    words: ['platform', 'delay', 'schedule', 'seat'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Uh-oh, look at the departure board. Our 9:15 train has a twenty-minute delay.',
+        pt: 'Eita, olha o painel de partidas. Nosso trem das 9h15 está com vinte minutos de atraso.',
+        focus: 'delay',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Wait — did the platform change too, or are we still leaving from platform four?',
+        pt: 'Espera — a plataforma mudou também, ou ainda vamos sair da plataforma quatro?',
+        focus: 'platform',
+      },
+      {
+        type: 'choice',
+        prompt: 'Avise que o trem mudou para a plataforma seis:',
+        options: [
+          {
+            label: 'It moved to platform six, so we should walk over there now.',
+            reply: 'It moved to platform six, so we should walk over there now.',
+            replyPt: 'Mudou para a plataforma seis, então é melhor irmos para lá agora.',
+            correct: true,
+          },
+          {
+            label: 'I bought this backpack last winter.',
+            reply: 'I bought this backpack last winter.',
+            replyPt: 'Comprei esta mochila no inverno passado.',
+            wrongHintPt: 'O Crux perguntou se a plataforma mudou — responda sobre a plataforma.',
+            correct: false,
+          },
+          {
+            label: 'The ticket was very cheap.',
+            reply: 'The ticket was very cheap.',
+            replyPt: 'A passagem foi muito barata.',
+            wrongHintPt: 'Isso fala do preço, mas o Crux precisa saber qual plataforma usar.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Good catch! Since we have fifteen minutes, do you want to grab a snack before boarding?',
+        pt: 'Boa! Como temos quinze minutos, você quer pegar um lanche antes de embarcar?',
+      },
+      {
+        type: 'choice',
+        prompt: 'Concorde, mas lembre de ficar de olho no horário:',
+        options: [
+          {
+            label: 'Good idea, as long as we keep an eye on the schedule.',
+            reply: 'Good idea, as long as we keep an eye on the schedule.',
+            replyPt: 'Boa ideia, contanto que a gente fique de olho no horário.',
+            correct: true,
+          },
+          {
+            label: 'I never learned how to swim.',
+            reply: 'I never learned how to swim.',
+            replyPt: 'Eu nunca aprendi a nadar.',
+            wrongHintPt: 'Responda sobre o lanche e o horário do trem ("schedule").',
+            correct: false,
+          },
+          {
+            label: 'The hotel breakfast was great.',
+            reply: 'The hotel breakfast was great.',
+            replyPt: 'O café da manhã do hotel estava ótimo.',
+            wrongHintPt: 'Foque no plano de pegar um lanche sem perder o trem.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Deal! Let us get two sandwiches and find window seats as soon as the doors open.',
+        pt: 'Fechado! Vamos pegar dois sanduíches e achar assentos na janela assim que as portas abrirem.',
+      },
+    ],
+  },
+  {
+    id: 8,
+    level: 'A2',
+    title: 'Weekend Road Trip',
+    words: ['pack', 'early', 'forecast', 'drive'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I am excited for our road trip to the coast this Saturday!',
+        pt: 'Estou animado para nossa viagem de carro até a praia neste sábado!',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I checked the weather forecast and it might be chilly in the evening. Have you started packing?',
+        pt: 'Olhei a previsão do tempo e pode esfriar à noite. Você já começou a fazer a mala?',
+        focus: 'forecast',
+      },
+      {
+        type: 'choice',
+        prompt: 'Diga que vai levar um casaco leve por garantia:',
+        options: [
+          {
+            label: 'Almost done! I will pack a light jacket just in case.',
+            reply: 'Almost done! I will pack a light jacket just in case.',
+            replyPt: 'Quase pronto! Vou colocar um casaco leve na mala por garantia.',
+            correct: true,
+          },
+          {
+            label: 'I usually study math on Tuesdays.',
+            reply: 'I usually study math on Tuesdays.',
+            replyPt: 'Eu costumo estudar matemática às terças.',
+            wrongHintPt: 'Responda sobre fazer a mala ("pack") para o frio à noite.',
+            correct: false,
+          },
+          {
+            label: 'The supermarket closes at ten.',
+            reply: 'The supermarket closes at ten.',
+            replyPt: 'O supermercado fecha às dez.',
+            wrongHintPt: 'O Crux perguntou se você começou a arrumar a mala.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Smart move. Should we leave early around seven to avoid highway traffic?',
+        pt: 'Boa ideia. Devemos sair cedo por volta das sete para evitar o trânsito na estrada?',
+        focus: 'early',
+      },
+      {
+        type: 'choice',
+        prompt: 'Concorde em sair às sete e ofereça-se para dirigir parte do caminho:',
+        options: [
+          {
+            label: 'Seven works for me, and I can drive the second half.',
+            reply: 'Seven works for me, and I can drive the second half.',
+            replyPt: 'Sete horas está ótimo para mim, e eu posso dirigir a segunda metade.',
+            correct: true,
+          },
+          {
+            label: 'I left my keys on the kitchen table.',
+            reply: 'I left my keys on the kitchen table.',
+            replyPt: 'Deixei minhas chaves na mesa da cozinha.',
+            wrongHintPt: 'Confirme o horário de saída e a divisão na direção.',
+            correct: false,
+          },
+          {
+            label: 'The ocean water looks green.',
+            reply: 'The ocean water looks green.',
+            replyPt: 'A água do mar parece verde.',
+            wrongHintPt: 'Escolha a resposta que combina o horário de saída.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Perfect! I will make a road trip playlist tonight and pick you up at seven sharp.',
+        pt: 'Perfeito! Vou montar uma playlist de viagem hoje à noite e te busco às sete em ponto.',
+      },
+    ],
+  },
+  {
+    id: 9,
+    level: 'A2',
+    title: 'Apartment Hunting',
+    words: ['rent', 'kitchen', 'quiet', 'lease'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'What did you think of the apartment we just visited?',
+        pt: 'O que você achou do apartamento que acabamos de visitar?',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'The living room gets great sunlight, and the street seems really quiet.',
+        pt: 'A sala recebe bastante luz do sol, e a rua parece bem silenciosa.',
+        focus: 'quiet',
+      },
+      {
+        type: 'choice',
+        prompt: 'Concorde, mas comente que a cozinha é um pouco pequena:',
+        options: [
+          {
+            label: 'I liked the light too, though the kitchen is a bit small.',
+            reply: 'I liked the light too, though the kitchen is a bit small.',
+            replyPt: 'Também gostei da luz, embora a cozinha seja um pouco pequena.',
+            correct: true,
+          },
+          {
+            label: 'We should buy two tickets for the concert.',
+            reply: 'We should buy two tickets for the concert.',
+            replyPt: 'Devemos comprar dois ingressos para o show.',
+            wrongHintPt: 'Compartilhe sua impressão sobre o apartamento visitado.',
+            correct: false,
+          },
+          {
+            label: 'My train arrives at noon.',
+            reply: 'My train arrives at noon.',
+            replyPt: 'Meu trem chega ao meio-dia.',
+            wrongHintPt: 'Foque nos pontos positivos e negativos do apartamento.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'True, there is not much counter space. Does the rent include water and internet?',
+        pt: 'Verdade, não tem muito espaço de bancada. O aluguel inclui água e internet?',
+        focus: 'rent',
+      },
+      {
+        type: 'choice',
+        prompt: 'Explique que inclui água, mas a internet é paga à parte:',
+        options: [
+          {
+            label: 'It includes water, but we have to pay for internet separately.',
+            reply: 'It includes water, but we have to pay for internet separately.',
+            replyPt: 'Inclui água, mas temos que pagar a internet separadamente.',
+            correct: true,
+          },
+          {
+            label: 'The landlord speaks three languages.',
+            reply: 'The landlord speaks three languages.',
+            replyPt: 'O proprietário fala três idiomas.',
+            wrongHintPt: 'Responda o que está incluído ou não no aluguel ("rent").',
+            correct: false,
+          },
+          {
+            label: 'I painted my bedroom last year.',
+            reply: 'I painted my bedroom last year.',
+            replyPt: 'Eu pintei meu quarto no ano passado.',
+            wrongHintPt: 'O Crux perguntou sobre água e internet no aluguel.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Good to know! Let us compare it with one more place before signing any lease.',
+        pt: 'Bom saber! Vamos comparar com mais um imóvel antes de assinar qualquer contrato.',
+      },
+    ],
+  },
+  {
+    id: 10,
+    level: 'A2',
+    title: 'At the Pharmacy',
+    words: ['headache', 'pharmacy', 'rest', 'tea'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'You sound a little tired today. Are you feeling okay?',
+        pt: 'Você parece um pouco cansado hoje. Está se sentindo bem?',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'There is a pharmacy right down the block if you need anything.',
+        pt: 'Tem uma farmácia logo ali no quarteirão se você precisar de alguma coisa.',
+        focus: 'pharmacy',
+      },
+      {
+        type: 'choice',
+        prompt: 'Diga que está com uma leve dor de cabeça e dor de garganta:',
+        options: [
+          {
+            label: 'I have a mild headache and a sore throat since morning.',
+            reply: 'I have a mild headache and a sore throat since morning.',
+            replyPt: 'Estou com uma dor de cabeça leve e dor de garganta desde cedo.',
+            correct: true,
+          },
+          {
+            label: 'The bookstore has a big sale today.',
+            reply: 'The bookstore has a big sale today.',
+            replyPt: 'A livraria está com uma grande promoção hoje.',
+            wrongHintPt: 'Explique os sintomas que você está sentindo.',
+            correct: false,
+          },
+          {
+            label: 'I finished reading that book yesterday.',
+            reply: 'I finished reading that book yesterday.',
+            replyPt: 'Terminei de ler aquele livro ontem.',
+            wrongHintPt: 'O Crux perguntou como você está se sentindo.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Let us ask the pharmacist for throat lozenges. You should also get plenty of rest tonight.',
+        pt: 'Vamos pedir pastilhas para garganta ao farmacêutico. Você também deveria descansar bastante hoje à noite.',
+        focus: 'rest',
+      },
+      {
+        type: 'choice',
+        prompt: 'Agradeça e diga que vai fazer um chá quente e dormir cedo:',
+        options: [
+          {
+            label: 'Thanks! I will make some warm tea and go to bed early.',
+            reply: 'Thanks! I will make some warm tea and go to bed early.',
+            replyPt: 'Obrigado! Vou fazer um chá quente e ir dormir cedo.',
+            correct: true,
+          },
+          {
+            label: 'Let us go running for ten kilometers.',
+            reply: 'Let us go running for ten kilometers.',
+            replyPt: 'Vamos correr dez quilômetros.',
+            wrongHintPt: 'Quando estamos indispostos, o melhor é descansar e tomar chá.',
+            correct: false,
+          },
+          {
+            label: 'The movie theater is around the corner.',
+            reply: 'The movie theater is around the corner.',
+            replyPt: 'O cinema fica virando a esquina.',
+            wrongHintPt: 'Escolha a resposta que combina com descansar em casa.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Take care of yourself! Text me tomorrow morning if you need me to bring soup.',
+        pt: 'Cuide-se bem! Me manda mensagem amanhã de manhã se precisar que eu leve sopa.',
+      },
+    ],
+  },
+  {
+    id: 11,
+    level: 'A2',
+    title: 'Cooking Dinner Together',
+    words: ['recipe', 'garlic', 'boil', 'taste'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Ready to try that homemade tomato pasta recipe tonight?',
+        pt: 'Pronto para testar aquela receita de macarrão ao molho de tomate caseiro hoje à noite?',
+        focus: 'recipe',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I am chopping the garlic and basil. Could you start boiling the water?',
+        pt: 'Estou picando o alho e o manjericão. Você pode colocar a água para ferver?',
+        focus: 'garlic',
+      },
+      {
+        type: 'choice',
+        prompt: 'Diga que já colocou a panela no fogo com uma pitada de sal:',
+        options: [
+          {
+            label: 'Already on it! I put the pot on the stove with a pinch of salt.',
+            reply: 'Already on it! I put the pot on the stove with a pinch of salt.',
+            replyPt: 'Já estou nisso! Coloquei a panela no fogão com uma pitada de sal.',
+            correct: true,
+          },
+          {
+            label: 'I need to charge my laptop before class.',
+            reply: 'I need to charge my laptop before class.',
+            replyPt: 'Preciso carregar meu notebook antes da aula.',
+            wrongHintPt: 'Responda sobre colocar a água para ferver.',
+            correct: false,
+          },
+          {
+            label: 'The restaurant was crowded on Friday.',
+            reply: 'The restaurant was crowded on Friday.',
+            replyPt: 'O restaurante estava lotado na sexta.',
+            wrongHintPt: 'Estamos cozinhando em casa — confirme que colocou a panela no fogo.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'The sauce smells amazing! Come taste it and tell me if it needs anything else.',
+        pt: 'O molho está com um cheiro incrível! Vem provar e me diz se precisa de mais alguma coisa.',
+        focus: 'taste',
+      },
+      {
+        type: 'choice',
+        prompt: 'Elogie o molho e sugira só um pouco de pimenta-do-reino:',
+        options: [
+          {
+            label: 'It tastes great! Maybe just a little black pepper.',
+            reply: 'It tastes great! Maybe just a little black pepper.',
+            replyPt: 'Está ótimo! Talvez só um pouquinho de pimenta-do-reino.',
+            correct: true,
+          },
+          {
+            label: 'We should call a taxi right now.',
+            reply: 'We should call a taxi right now.',
+            replyPt: 'Devemos chamar um táxi agora mesmo.',
+            wrongHintPt: 'Dê sua opinião sobre o sabor do molho ("taste").',
+            correct: false,
+          },
+          {
+            label: 'The water is too cold for swimming.',
+            reply: 'The water is too cold for swimming.',
+            replyPt: 'A água está fria demais para nadar.',
+            wrongHintPt: 'Responda se o molho está bom ou se falta algum tempero.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Done! The pasta is ready — let us serve it while it is hot.',
+        pt: 'Pronto! O macarrão ficou no ponto — vamos servir enquanto está quente.',
+      },
+    ],
+  },
+  {
+    id: 12,
+    level: 'A2',
+    title: 'Returning a Jacket',
+    words: ['receipt', 'size', 'exchange', 'fit'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Are we stopping by the clothing store to return that denim jacket?',
+        pt: 'Vamos passar na loja de roupas para trocar aquela jaqueta jeans?',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Make sure you brought the receipt — they always ask for it at the counter.',
+        pt: 'Veja se trouxe a nota fiscal — eles sempre pedem no caixa.',
+        focus: 'receipt',
+      },
+      {
+        type: 'choice',
+        prompt: 'Confirme que está com a nota e explique que o tamanho ficou apertado:',
+        options: [
+          {
+            label: 'I have the receipt right here. The medium size felt too tight.',
+            reply: 'I have the receipt right here. The medium size felt too tight.',
+            replyPt: 'Estou com a nota bem aqui. O tamanho médio ficou apertado demais.',
+            correct: true,
+          },
+          {
+            label: 'I prefer watching documentaries on Sundays.',
+            reply: 'I prefer watching documentaries on Sundays.',
+            replyPt: 'Prefiro assistir documentários aos domingos.',
+            wrongHintPt: 'Fale sobre a nota fiscal ("receipt") e o tamanho da jaqueta.',
+            correct: false,
+          },
+          {
+            label: 'The parking lot is underground.',
+            reply: 'The parking lot is underground.',
+            replyPt: 'O estacionamento é subterrâneo.',
+            wrongHintPt: 'Responda se trouxe a nota e por que vai trocar a peça.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Look, they have a large on the rack! Try it on to check the fit.',
+        pt: 'Olha, tem uma tamanho G na arara! Experimenta para ver o caimento.',
+        focus: 'fit',
+      },
+      {
+        type: 'choice',
+        prompt: 'Diga que serviu muito melhor e que vai fazer a troca:',
+        options: [
+          {
+            label: 'This fits much better! I will exchange it at the register.',
+            reply: 'This fits much better! I will exchange it at the register.',
+            replyPt: 'Esta serviu muito melhor! Vou fazer a troca no caixa.',
+            correct: true,
+          },
+          {
+            label: 'Can you lend me a blue pen?',
+            reply: 'Can you lend me a blue pen?',
+            replyPt: 'Você pode me emprestar uma caneta azul?',
+            wrongHintPt: 'Diga como a jaqueta serviu ("fits") e se vai trocar ("exchange").',
+            correct: false,
+          },
+          {
+            label: 'I forgot to water the plants.',
+            reply: 'I forgot to water the plants.',
+            replyPt: 'Esqueci de regar as plantas.',
+            wrongHintPt: 'Escolha a opção que confirma a troca da jaqueta.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'That looks great on you! That was the easiest exchange ever.',
+        pt: 'Ficou ótima em você! Foi a troca mais fácil de todas.',
+      },
+    ],
+  },
+
+  // ===================== B1 (13-18) =====================
+  {
+    id: 13,
+    level: 'B1',
+    title: 'Job Interview Prep',
+    words: ['strength', 'project', 'deadline', 'confident'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Your interview is tomorrow morning! Want to do a quick practice round with me?',
+        pt: 'Sua entrevista é amanhã de manhã! Quer fazer uma rodada rápida de treino comigo?',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'First question: tell me about a challenging project you delivered under a tight deadline.',
+        pt: 'Primeira pergunta: me conte sobre um projeto desafiador que você entregou sob um prazo apertado.',
+        focus: 'deadline',
+      },
+      {
+        type: 'choice',
+        prompt: 'Responda com um exemplo claro e focado em resultado:',
+        options: [
+          {
+            label: 'Last quarter, I reorganized our workflow and delivered the redesign two days ahead of schedule.',
+            reply: 'Last quarter, I reorganized our workflow and delivered the redesign two days ahead of schedule.',
+            replyPt: 'No último trimestre, reorganizei nosso fluxo de trabalho e entreguei o redesenho dois dias antes do prazo.',
+            correct: true,
+          },
+          {
+            label: 'I usually wake up late on weekends and drink tea.',
+            reply: 'I usually wake up late on weekends and drink tea.',
+            replyPt: 'Costumo acordar tarde nos fins de semana e tomar chá.',
+            wrongHintPt: 'Em entrevista, traga uma conquista concreta ligada a prazo e entrega.',
+            correct: false,
+          },
+          {
+            label: 'Deadlines are annoying so I try not to look at calendars.',
+            reply: 'Deadlines are annoying so I try not to look at calendars.',
+            replyPt: 'Prazos são chatos, então tento não olhar calendários.',
+            wrongHintPt: 'Essa resposta passa uma impressão negativa em uma entrevista de emprego.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Strong answer! Concrete numbers always stand out. What would you say is your biggest strength?',
+        pt: 'Resposta forte! Números concretos sempre se destacam. Qual você diria que é seu maior ponto forte?',
+        focus: 'strength',
+      },
+      {
+        type: 'choice',
+        prompt: 'Destaque clareza na comunicação e trabalho em equipe:',
+        options: [
+          {
+            label: 'My biggest strength is turning messy requirements into a clear plan the whole team can follow.',
+            reply: 'My biggest strength is turning messy requirements into a clear plan the whole team can follow.',
+            replyPt: 'Meu maior ponto forte é transformar requisitos confusos em um plano claro que todo o time consegue seguir.',
+            correct: true,
+          },
+          {
+            label: 'I prefer working alone and never asking questions.',
+            reply: 'I prefer working alone and never asking questions.',
+            replyPt: 'Prefiro trabalhar sozinho e nunca fazer perguntas.',
+            wrongHintPt: 'Evitar comunicação não costuma ser visto como ponto forte em equipe.',
+            correct: false,
+          },
+          {
+            label: 'The office building is close to the subway.',
+            reply: 'The office building is close to the subway.',
+            replyPt: 'O prédio do escritório fica perto do metrô.',
+            wrongHintPt: 'Responda sobre uma habilidade sua ("strength").',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'You sound calm and confident. Get a good night of sleep — you are ready for this!',
+        pt: 'Você soa calmo e confiante. Durma bem hoje — você está pronto para isso!',
+      },
+    ],
+  },
+  {
+    id: 14,
+    level: 'B1',
+    title: 'Debating Remote Work',
+    words: ['commute', 'focus', 'balance', 'flexible'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'My company just announced a new hybrid policy: two days in the office, three days remote.',
+        pt: 'Minha empresa acabou de anunciar uma nova política híbrida: dois dias no escritório, três dias remotos.',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Honestly, skipping the daily commute saves me almost two hours every day. How do you feel about remote work?',
+        pt: 'Sinceramente, evitar o deslocamento diário me economiza quase duas horas por dia. O que você acha do trabalho remoto?',
+        focus: 'commute',
+      },
+      {
+        type: 'choice',
+        prompt: 'Diga que você produz melhor em casa, mas também valoriza encontros presenciais:',
+        options: [
+          {
+            label: 'I focus much better at home, though meeting the team in person occasionally helps build trust.',
+            reply: 'I focus much better at home, though meeting the team in person occasionally helps build trust.',
+            replyPt: 'Eu me concentro muito melhor em casa, embora encontrar o time pessoalmente de vez em quando ajude a criar confiança.',
+            correct: true,
+          },
+          {
+            label: 'My desk chair is black and made of plastic.',
+            reply: 'My desk chair is black and made of plastic.',
+            replyPt: 'Minha cadeira de escritório é preta e feita de plástico.',
+            wrongHintPt: 'Compartilhe sua opinião sobre trabalho remoto vs. presencial.',
+            correct: false,
+          },
+          {
+            label: 'I forgot to send a postcard from Spain.',
+            reply: 'I forgot to send a postcard from Spain.',
+            replyPt: 'Esqueci de mandar um cartão-postal da Espanha.',
+            wrongHintPt: 'Essa frase foge do debate sobre trabalho remoto.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'That is a fair point. The hardest part for me at home is shutting down my laptop on time.',
+        pt: 'Faz sentido. A parte mais difícil para mim em casa é desligar o notebook na hora certa.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Sugira criar uma rotina clara para manter o equilíbrio:',
+        options: [
+          {
+            label: 'Having a clear end-of-day routine really helps protect work-life balance.',
+            reply: 'Having a clear end-of-day routine really helps protect work-life balance.',
+            replyPt: 'Ter uma rotina clara de fim de expediente ajuda muito a proteger o equilíbrio entre trabalho e vida pessoal.',
+            correct: true,
+          },
+          {
+            label: 'Just leave your laptop open all night.',
+            reply: 'Just leave your laptop open all night.',
+            replyPt: 'É só deixar o notebook aberto a noite inteira.',
+            wrongHintPt: 'Deixar o notebook aberto piora o problema em vez de ajudar no equilíbrio.',
+            correct: false,
+          },
+          {
+            label: 'The bus ticket went up last month.',
+            reply: 'The bus ticket went up last month.',
+            replyPt: 'A passagem de ônibus subiu no mês passado.',
+            wrongHintPt: 'Foque em como manter o equilíbrio ("balance") trabalhando de casa.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I am going to try taking a short walk at six to mark the end of the workday!',
+        pt: 'Vou tentar fazer uma caminhada curta às seis para marcar o fim do dia de trabalho!',
+      },
+    ],
+  },
+  {
+    id: 15,
+    level: 'B1',
+    title: 'Missed Flight Connection',
+    words: ['connection', 'boarding', 'luggage', 'voucher'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Our first flight landed forty minutes late, and we just missed our connection to Chicago.',
+        pt: 'Nosso primeiro voo pousou quarenta minutos atrasado e acabamos de perder a conexão para Chicago.',
+        focus: 'connection',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'We are at the airline service desk now. What should we ask the agent first?',
+        pt: 'Estamos no balcão da companhia aérea agora. O que devemos perguntar primeiro ao atendente?',
+      },
+      {
+        type: 'choice',
+        prompt: 'Peça para remarcar no próximo voo disponível e confirmar as malas:',
+        options: [
+          {
+            label: 'Could you rebook us on the next available flight and confirm our luggage transfers automatically?',
+            reply: 'Could you rebook us on the next available flight and confirm our luggage transfers automatically?',
+            replyPt: 'Você poderia nos remarcar no próximo voo disponível e confirmar se nossas malas são transferidas automaticamente?',
+            correct: true,
+          },
+          {
+            label: 'Do you sell sunglasses at this counter?',
+            reply: 'Do you sell sunglasses at this counter?',
+            replyPt: 'Vocês vendem óculos de sol neste balcão?',
+            wrongHintPt: 'O foco agora é remarcar o voo e garantir que a bagagem ("luggage") vá junto.',
+            correct: false,
+          },
+          {
+            label: 'The window seat was very comfortable.',
+            reply: 'The window seat was very comfortable.',
+            replyPt: 'O assento da janela era muito confortável.',
+            wrongHintPt: 'Precisamos resolver a conexão perdida com o atendente.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Good news! She put us on the 4:30 flight and confirmed our bags are already rerouted.',
+        pt: 'Boa notícia! Ela nos colocou no voo das 16h30 e confirmou que nossas malas já foram redirecionadas.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Pergunte educadamente se há voucher de alimentação pela espera:',
+        options: [
+          {
+            label: 'Since the delay is over three hours, do we qualify for a meal voucher?',
+            reply: 'Since the delay is over three hours, do we qualify for a meal voucher?',
+            replyPt: 'Como o atraso passa de três horas, temos direito a um voucher de alimentação?',
+            correct: true,
+          },
+          {
+            label: 'Can I fly the airplane myself?',
+            reply: 'Can I fly the airplane myself?',
+            replyPt: 'Posso pilotar o avião eu mesmo?',
+            wrongHintPt: 'Escolha a pergunta prática e educada sobre o voucher de refeição.',
+            correct: false,
+          },
+          {
+            label: 'I forgot what day it is today.',
+            reply: 'I forgot what day it is today.',
+            replyPt: 'Esqueci que dia é hoje.',
+            wrongHintPt: 'Pergunte sobre o "meal voucher" pelo tempo de espera.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'She handed us two vouchers! Let us grab a proper lunch before boarding starts.',
+        pt: 'Ela nos entregou dois vouchers! Vamos almoçar direito antes de começar o embarque.',
+      },
+    ],
+  },
+  {
+    id: 16,
+    level: 'B1',
+    title: 'Joining a Running Club',
+    words: ['pace', 'routine', 'stretch', 'consistent'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I joined a local running club this week, and I almost quit after the first kilometer!',
+        pt: 'Entrei em um clube de corrida local esta semana e quase desisti depois do primeiro quilômetro!',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Everyone started so fast that I tried to keep up and ran out of breath right away.',
+        pt: 'Todo mundo começou tão rápido que tentei acompanhar e fiquei sem fôlego na hora.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Aconselhe o Crux a começar num ritmo confortável e ser consistente:',
+        options: [
+          {
+            label: 'Start at a comfortable pace — being consistent matters much more than speed at first.',
+            reply: 'Start at a comfortable pace — being consistent matters much more than speed at first.',
+            replyPt: 'Comece em um ritmo confortável — ser consistente importa muito mais que velocidade no início.',
+            correct: true,
+          },
+          {
+            label: 'You should sprint as fast as possible every single day.',
+            reply: 'You should sprint as fast as possible every single day.',
+            replyPt: 'Você deveria dar tiros na velocidade máxima todos os dias.',
+            wrongHintPt: 'Correr no máximo todo dia causa cansaço e lesão; o segredo é o ritmo constante.',
+            correct: false,
+          },
+          {
+            label: 'My favorite sneakers are white and blue.',
+            reply: 'My favorite sneakers are white and blue.',
+            replyPt: 'Meus tênis favoritos são brancos e azuis.',
+            wrongHintPt: 'Dê uma dica prática sobre ritmo ("pace") e constância.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'That makes total sense. My legs were super sore the next morning too.',
+        pt: 'Faz todo sentido. Minhas pernas ficaram super doloridas na manhã seguinte também.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Lembre o Crux de se alongar e descansar entre os treinos:',
+        options: [
+          {
+            label: 'Make sure to stretch after each run and give your muscles a rest day.',
+            reply: 'Make sure to stretch after each run and give your muscles a rest day.',
+            replyPt: 'Lembre de alongar depois de cada corrida e dar um dia de descanso aos músculos.',
+            correct: true,
+          },
+          {
+            label: 'Never drink water while exercising.',
+            reply: 'Never drink water while exercising.',
+            replyPt: 'Nunca beba água enquanto se exercita.',
+            wrongHintPt: 'Hidratação e alongamento são essenciais — escolha a dica saudável.',
+            correct: false,
+          },
+          {
+            label: 'The park closes at midnight.',
+            reply: 'The park closes at midnight.',
+            replyPt: 'O parque fecha à meia-noite.',
+            wrongHintPt: 'Responda com uma orientação para aliviar a dor muscular.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Thanks for the advice! Come run the easy five-kilometer group with me this Thursday.',
+        pt: 'Obrigado pelo conselho! Vem correr no grupo leve de cinco quilômetros comigo nesta quinta.',
+      },
+    ],
+  },
+  {
+    id: 17,
+    level: 'B1',
+    title: 'Splitting the Trip Budget',
+    words: ['budget', 'split', 'expense', 'fair'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Before we book the cabin for four friends, we should agree on a clear budget.',
+        pt: 'Antes de reservarmos a cabana para quatro amigos, devemos combinar um orçamento claro.',
+        focus: 'budget',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I paid for the groceries last time, and figuring out who owed what afterward got messy.',
+        pt: 'Eu paguei o mercado da última vez, e descobrir quem devia o quê depois ficou confuso.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Sugira registrar cada gasto compartilhado em um app e dividir igualmente:',
+        options: [
+          {
+            label: 'Let us log every shared expense in one spreadsheet and split the total evenly.',
+            reply: 'Let us log every shared expense in one spreadsheet and split the total evenly.',
+            replyPt: 'Vamos registrar cada gasto compartilhado em uma planilha e dividir o total igualmente.',
+            correct: true,
+          },
+          {
+            label: 'Nobody should write anything down and we can guess later.',
+            reply: 'Nobody should write anything down and we can guess later.',
+            replyPt: 'Ninguém deve anotar nada e podemos chutar depois.',
+            wrongHintPt: 'Chutar valores gera exatamente a confusão que o Crux quer evitar.',
+            correct: false,
+          },
+          {
+            label: 'The mountains look snowy in winter.',
+            reply: 'The mountains look snowy in winter.',
+            replyPt: 'As montanhas ficam com neve no inverno.',
+            wrongHintPt: 'Sugira uma solução organizada para dividir os gastos.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Love that. What if someone wants to do an optional activity, like renting kayaks?',
+        pt: 'Adorei. E se alguém quiser fazer uma atividade opcional, como alugar caiaques?',
+      },
+      {
+        type: 'choice',
+        prompt: 'Proponha que atividades opcionais fiquem separadas para ser justo com todos:',
+        options: [
+          {
+            label: 'Keep optional activities separate so everyone only pays for what they join — that feels fair.',
+            reply: 'Keep optional activities separate so everyone only pays for what they join — that feels fair.',
+            replyPt: 'Deixe atividades opcionais separadas para cada um pagar só pelo que participar — assim fica justo.',
+            correct: true,
+          },
+          {
+            label: 'Everyone must rent a kayak even if they hate water.',
+            reply: 'Everyone must rent a kayak even if they hate water.',
+            replyPt: 'Todo mundo tem que alugar um caiaque mesmo odiando água.',
+            wrongHintPt: 'Uma regra justa deixa as atividades opcionais à parte.',
+            correct: false,
+          },
+          {
+            label: 'I packed two extra flashlights.',
+            reply: 'I packed two extra flashlights.',
+            replyPt: 'Coloquei duas lanternas extras na mala.',
+            wrongHintPt: 'Responda como lidar com custos de atividades opcionais.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Simple and transparent! I will share the budget sheet with the group tonight.',
+        pt: 'Simples e transparente! Vou compartilhar a planilha de orçamento com o grupo hoje à noite.',
+      },
+    ],
+  },
+  {
+    id: 18,
+    level: 'B1',
+    title: 'Learning a New Skill',
+    words: ['habit', 'feedback', 'progress', 'patient'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Have you ever felt stuck when learning a new skill, like you stopped making progress?',
+        pt: 'Você já se sentiu travado aprendendo uma habilidade nova, como se tivesse parado de evoluir?',
+        focus: 'progress',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I have been practicing piano for six months, and this week every song sounds harder than before.',
+        pt: 'Estou praticando piano há seis meses, e esta semana toda música parece mais difícil do que antes.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Encoraje o Crux dizendo que platôs são normais e que prática curta diária funciona:',
+        options: [
+          {
+            label: 'Plateaus are completely normal! Fifteen focused minutes every day builds a strong habit.',
+            reply: 'Plateaus are completely normal! Fifteen focused minutes every day builds a strong habit.',
+            replyPt: 'Platôs são completamente normais! Quinze minutos focados todo dia constroem um hábito forte.',
+            correct: true,
+          },
+          {
+            label: 'You should sell the piano immediately.',
+            reply: 'You should sell the piano immediately.',
+            replyPt: 'Você deveria vender o piano imediatamente.',
+            wrongHintPt: 'Em vez de desistir, ofereça uma estratégia sustentável de prática.',
+            correct: false,
+          },
+          {
+            label: 'The concert hall has red curtains.',
+            reply: 'The concert hall has red curtains.',
+            replyPt: 'A sala de concertos tem cortinas vermelhas.',
+            wrongHintPt: 'Dê uma resposta encorajadora sobre consistência e hábito.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'That helps put it in perspective. How do you spot mistakes when you practice alone?',
+        pt: 'Isso ajuda a colocar em perspectiva. Como você percebe erros quando pratica sozinho?',
+      },
+      {
+        type: 'choice',
+        prompt: 'Sugira gravar a si mesmo ou pedir feedback para alguém mais experiente:',
+        options: [
+          {
+            label: 'Recording yourself once a week and asking a mentor for feedback works wonders.',
+            reply: 'Recording yourself once a week and asking a mentor for feedback works wonders.',
+            replyPt: 'Se gravar uma vez por semana e pedir feedback a um mentor faz maravilhas.',
+            correct: true,
+          },
+          {
+            label: 'Never listen to how you sound.',
+            reply: 'Never listen to how you sound.',
+            replyPt: 'Nunca ouça como você está tocando.',
+            wrongHintPt: 'Ouvir a própria gravação ajuda muito a identificar pontos de melhoria.',
+            correct: false,
+          },
+          {
+            label: 'I bought new headphones last Friday.',
+            reply: 'I bought new headphones last Friday.',
+            replyPt: 'Comprei fones novos na sexta passada.',
+            wrongHintPt: 'Responda sobre como identificar erros e receber feedback.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I will record a short clip tonight and compare it in a month. Staying patient pays off!',
+        pt: 'Vou gravar um trecho curto hoje à noite e comparar daqui a um mês. Ter paciência compensa!',
+      },
+    ],
+  },
+
+  // ===================== B2 (19-24) =====================
+  {
+    id: 19,
+    level: 'B2',
+    title: 'Negotiating a Freelance Rate',
+    words: ['scope', 'deliverable', 'proposal', 'retainer'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'A client loved my design proposal, but they asked if I could cut my fee by thirty percent.',
+        pt: 'Um cliente adorou minha proposta de design, mas perguntou se eu poderia cortar meu valor em trinta por cento.',
+        focus: 'proposal',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I want the project, yet lowering my rate without changing the deliverables sets a bad precedent.',
+        pt: 'Eu quero o projeto, mas baixar meu valor sem alterar as entregas abre um mau precedente.',
+        focus: 'deliverable',
+      },
+      {
+        type: 'choice',
+        prompt: 'Sugira manter a taxa e ajustar o escopo ao orçamento do cliente:',
+        options: [
+          {
+            label: 'Keep your rate firm and offer a trimmed-down scope that fits their current budget.',
+            reply: 'Keep your rate firm and offer a trimmed-down scope that fits their current budget.',
+            replyPt: 'Mantenha seu valor firme e ofereça um escopo reduzido que caiba no orçamento atual deles.',
+            correct: true,
+          },
+          {
+            label: 'Agree to work for free and hope they pay extra later.',
+            reply: 'Agree to work for free and hope they pay extra later.',
+            replyPt: 'Aceite trabalhar de graça e torça para pagarem a mais depois.',
+            wrongHintPt: 'Trabalhar sem remuneração desvaloriza seu trabalho; negocie o escopo ("scope").',
+            correct: false,
+          },
+          {
+            label: 'Stop answering their emails until next year.',
+            reply: 'Stop answering their emails until next year.',
+            replyPt: 'Pare de responder aos e-mails deles até o ano que vem.',
+            wrongHintPt: 'Uma negociação profissional propõe alternativas claras em vez de sumir.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Smart framing! They also hinted at ongoing monthly updates after launch.',
+        pt: 'Ótima abordagem! Eles também mencionaram atualizações mensais contínuas após o lançamento.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Sugira propor um contrato mensal (retainer) com desconto leve apenas para longo prazo:',
+        options: [
+          {
+            label: 'You could pitch a six-month retainer with a modest discount in exchange for guaranteed volume.',
+            reply: 'You could pitch a six-month retainer with a modest discount in exchange for guaranteed volume.',
+            replyPt: 'Você pode propor um contrato mensal de seis meses com um desconto moderado em troca de volume garantido.',
+            correct: true,
+          },
+          {
+            label: 'Promise unlimited revisions at any hour of the night.',
+            reply: 'Promise unlimited revisions at any hour of the night.',
+            replyPt: 'Prometa revisões ilimitadas a qualquer hora da noite.',
+            wrongHintPt: 'Revisões ilimitadas geram sobrecarga — um retainer define limites saudáveis.',
+            correct: false,
+          },
+          {
+            label: 'Tell them you only accept cash in an envelope.',
+            reply: 'Tell them you only accept cash in an envelope.',
+            replyPt: 'Diga que você só aceita dinheiro vivo em um envelope.',
+            wrongHintPt: 'Escolha a estratégia profissional de negociação com "retainer".',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'That protects my rate and gives both sides predictability. I am drafting the counter-offer now!',
+        pt: 'Isso protege meu valor e dá previsibilidade aos dois lados. Estou redigindo a contraproposta agora!',
+      },
+    ],
+  },
+  {
+    id: 20,
+    level: 'B2',
+    title: 'Handling Constructive Feedback',
+    words: ['perspective', 'iterate', 'assumption', 'align'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I just came out of a design review where the product lead questioned our whole onboarding flow.',
+        pt: 'Acabei de sair de uma revisão de design em que a líder de produto questionou todo o nosso fluxo de onboarding.',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'My first instinct was to get defensive, because we spent two weeks polishing those screens.',
+        pt: 'Meu primeiro instinto foi ficar na defensiva, porque passamos duas semanas polindo aquelas telas.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Aconselhe separar o ego do trabalho e investigar as premissas por trás da crítica:',
+        options: [
+          {
+            label: 'It stings at first, but asking which assumption worried her turns critique into useful data.',
+            reply: 'It stings at first, but asking which assumption worried her turns critique into useful data.',
+            replyPt: 'Dói no começo, mas perguntar qual premissa a preocupou transforma crítica em dados úteis.',
+            correct: true,
+          },
+          {
+            label: 'Ignore her notes and ship the original screens anyway.',
+            reply: 'Ignore her notes and ship the original screens anyway.',
+            replyPt: 'Ignore as anotações dela e publique as telas originais mesmo assim.',
+            wrongHintPt: 'Ignorar feedback de liderança gera desalinhamento — busque entender a premissa.',
+            correct: false,
+          },
+          {
+            label: 'Delete the entire project folder right now.',
+            reply: 'Delete the entire project folder right now.',
+            replyPt: 'Apague a pasta inteira do projeto agora mesmo.',
+            wrongHintPt: 'Feedback serve para iterar, não para jogar tudo fora.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Good point. She actually worried that new users would drop off before seeing real value.',
+        pt: 'Bem observado. Na verdade, ela ficou preocupada que novos usuários desistissem antes de ver valor real.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Proponha alinhar em um protótipo rápido para validar a mudança:',
+        options: [
+          {
+            label: 'If you align on that goal, you can iterate on a quick prototype and test it with five users.',
+            reply: 'If you align on that goal, you can iterate on a quick prototype and test it with five users.',
+            replyPt: 'Se vocês se alinharem nesse objetivo, podem iterar em um protótipo rápido e testar com cinco usuários.',
+            correct: true,
+          },
+          {
+            label: 'Argue for three hours without testing anything.',
+            reply: 'Argue for three hours without testing anything.',
+            replyPt: 'Discuta por três horas sem testar nada.',
+            wrongHintPt: 'Testar com usuários resolve debates de opinião com muito mais clareza.',
+            correct: false,
+          },
+          {
+            label: 'Change the button color to neon yellow and call it done.',
+            reply: 'Change the button color to neon yellow and call it done.',
+            replyPt: 'Mude a cor do botão para amarelo neon e dê por encerrado.',
+            wrongHintPt: 'O problema levantado é de fluxo de valor, não de cor de botão.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Seeing it from her perspective makes the next iteration much clearer. Thanks for grounding me!',
+        pt: 'Ver sob a perspectiva dela deixa a próxima iteração muito mais clara. Obrigado por me ajudar a colocar os pés no chão!',
+      },
+    ],
+  },
+  {
+    id: 21,
+    level: 'B2',
+    title: 'Pitching a Side Project',
+    words: ['traction', 'bottleneck', 'sustainable', 'roadmap'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I have three minutes to pitch my language-learning side project at a local founders meetup.',
+        pt: 'Tenho três minutos para apresentar meu projeto paralelo de idiomas em um encontro local de fundadores.',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I keep getting lost explaining every feature instead of focusing on what actually resonates.',
+        pt: 'Fico me perdendo explicando cada funcionalidade em vez de focar no que realmente gera conexão.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Sugira abrir com a dor real do usuário e a tração inicial conquistada:',
+        options: [
+          {
+            label: 'Lead with the core bottleneck learners face, then show the early traction that proves your fix works.',
+            reply: 'Lead with the core bottleneck learners face, then show the early traction that proves your fix works.',
+            replyPt: 'Comece pelo principal gargalo que os alunos enfrentam e depois mostre a tração inicial que prova que sua solução funciona.',
+            correct: true,
+          },
+          {
+            label: 'Read your entire database schema line by line.',
+            reply: 'Read your entire database schema line by line.',
+            replyPt: 'Leia todo o esquema do seu banco de dados linha por linha.',
+            wrongHintPt: 'Em um pitch de três minutos, detalhes técnicos demais fazem a plateia perder o foco.',
+            correct: false,
+          },
+          {
+            label: 'Skip talking about the problem and only show your logo.',
+            reply: 'Skip talking about the problem and only show your logo.',
+            replyPt: 'Pule o problema e mostre apenas o seu logotipo.',
+            wrongHintPt: 'Sem mostrar a dor e a tração ("traction"), o pitch não convence.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Much tighter! And what if someone asks how I plan to make the project financially sustainable?',
+        pt: 'Muito mais enxuto! E se alguém perguntar como pretendo tornar o projeto financeiramente sustentável?',
+        focus: 'sustainable',
+      },
+      {
+        type: 'choice',
+        prompt: 'Recomende compartilhar um plano simples de receita ligado ao roadmap:',
+        options: [
+          {
+            label: 'Share a clear subscription tier tied to your next roadmap milestone rather than vague promises.',
+            reply: 'Share a clear subscription tier tied to your next roadmap milestone rather than vague promises.',
+            replyPt: 'Compartilhe um plano de assinatura claro ligado ao próximo marco do seu roadmap, em vez de promessas vagas.',
+            correct: true,
+          },
+          {
+            label: 'Say you have not thought about money at all.',
+            reply: 'Say you have not thought about money at all.',
+            replyPt: 'Diga que você não pensou em dinheiro de jeito nenhum.',
+            wrongHintPt: 'Ter um caminho claro de sustentabilidade passa muito mais maturidade.',
+            correct: false,
+          },
+          {
+            label: 'Change the subject and ask about the catering.',
+            reply: 'Change the subject and ask about the catering.',
+            replyPt: 'Mude de assunto e pergunte sobre o buffet.',
+            wrongHintPt: 'Responda diretamente com um plano realista de receita.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Problem, traction, and a grounded roadmap — that fits comfortably in three minutes!',
+        pt: 'Problema, tração e um roadmap pé no chão — isso cabe tranquilamente em três minutos!',
+      },
+    ],
+  },
+  {
+    id: 22,
+    level: 'B2',
+    title: 'Resolving a Team Conflict',
+    words: ['compromise', 'priority', 'transparent', 'outcome'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Engineering wants to spend next sprint paying down tech debt, while marketing is pushing for a launch campaign.',
+        pt: 'A engenharia quer passar a próxima sprint reduzindo dívida técnica, enquanto o marketing pressiona por uma campanha de lançamento.',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Both sides have valid arguments, and the meeting is starting to get tense.',
+        pt: 'Os dois lados têm argumentos válidos, e a reunião está começando a ficar tensa.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Sugira alinhar todos em torno do resultado de negócio e das prioridades reais:',
+        options: [
+          {
+            label: 'Anchor the room on the shared outcome first, then rank which technical risks could actually break the launch.',
+            reply: 'Anchor the room on the shared outcome first, then rank which technical risks could actually break the launch.',
+            replyPt: 'Ancore a sala primeiro no resultado compartilhado e depois priorize quais riscos técnicos realmente podem quebrar o lançamento.',
+            correct: true,
+          },
+          {
+            label: 'Flip a coin and tell the losing team to stay quiet.',
+            reply: 'Flip a coin and tell the losing team to stay quiet.',
+            replyPt: 'Jogue cara ou coroa e mande o time perdedor ficar quieto.',
+            wrongHintPt: 'Decisões arbitrárias aumentam o conflito em vez de alinhar prioridades.',
+            correct: false,
+          },
+          {
+            label: 'Cancel both initiatives and take the month off.',
+            reply: 'Cancel both initiatives and take the month off.',
+            replyPt: 'Cancele as duas iniciativas e tire o mês de folga.',
+            wrongHintPt: 'Busque uma mediação estruturada focada em resultado ("outcome").',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'That immediately lowered the temperature! We found two critical bugs to fix before the campaign.',
+        pt: 'Isso baixou a tensão na hora! Encontramos dois bugs críticos para corrigir antes da campanha.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Reforce a importância de deixar o acordo transparente por escrito:',
+        options: [
+          {
+            label: 'Document the compromise transparently so both teams know what ships now and what comes right after.',
+            reply: 'Document the compromise transparently so both teams know what ships now and what comes right after.',
+            replyPt: 'Documente o acordo de forma transparente para os dois times saberem o que sai agora e o que vem logo depois.',
+            correct: true,
+          },
+          {
+            label: 'Keep the final decision secret so nobody complains.',
+            reply: 'Keep the final decision secret so nobody complains.',
+            replyPt: 'Mantenha a decisão final em segredo para ninguém reclamar.',
+            wrongHintPt: 'Transparência evita retrabalho e desconfiança entre áreas.',
+            correct: false,
+          },
+          {
+            label: 'Blame the intern if anything goes wrong.',
+            reply: 'Blame the intern if anything goes wrong.',
+            replyPt: 'Culpe o estagiário se algo der errado.',
+            wrongHintPt: 'Liderança madura registra compromissos claros e transparentes.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Sending the summary note right now. Amazing how clarity turns friction into teamwork.',
+        pt: 'Enviando o resumo agora mesmo. Incrível como clareza transforma atrito em trabalho em equipe.',
+      },
+    ],
+  },
+  {
+    id: 23,
+    level: 'B2',
+    title: 'Evaluating an Offer Abroad',
+    words: ['relocate', 'trade-off', 'adapt', 'long-term'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I just received a job offer in Lisbon, and I have until Friday to decide whether to relocate.',
+        pt: 'Acabei de receber uma proposta de emprego em Lisboa e tenho até sexta para decidir se vou me mudar.',
+        focus: 'relocate',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'The role is a huge step up for my career, yet leaving family and friends behind feels intimidating.',
+        pt: 'O cargo é um grande salto na minha carreira, mas deixar família e amigos para trás parece intimidador.',
+      },
+      {
+        type: 'choice',
+        prompt: 'Ajude o Crux a avaliar os prós, contras e o horizonte de longo prazo:',
+        options: [
+          {
+            label: 'Every big move has a trade-off — weigh what you will regret more in five years.',
+            reply: 'Every big move has a trade-off — weigh what you will regret more in five years.',
+            replyPt: 'Toda grande mudança tem concessões — pese do que você se arrependeria mais daqui a cinco anos.',
+            correct: true,
+          },
+          {
+            label: 'Never leave your neighborhood under any circumstances.',
+            reply: 'Never leave your neighborhood under any circumstances.',
+            replyPt: 'Nunca saia do seu bairro em nenhuma circunstância.',
+            wrongHintPt: 'Uma resposta equilibrada ajuda a pesar os "trade-offs" da decisão.',
+            correct: false,
+          },
+          {
+            label: 'Just pack tonight without reading the contract.',
+            reply: 'Just pack tonight without reading the contract.',
+            replyPt: 'Só faça as malas hoje à noite sem ler o contrato.',
+            wrongHintPt: 'Mudar de país pede reflexão cuidadosa, não impulso.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Framing it around long-term growth really clarifies things. Still, adapting to a new city takes energy.',
+        pt: 'Enxergar pelo lado do crescimento de longo prazo clareia bastante. Ainda assim, se adaptar a uma nova cidade exige energia.',
+        focus: 'long-term',
+      },
+      {
+        type: 'choice',
+        prompt: 'Lembre que nenhuma decisão de carreira é irreversível e que dá para planejar a adaptação:',
+        options: [
+          {
+            label: 'Remember it is a two-way door: commit to adapting for a year, then reassess honestly.',
+            reply: 'Remember it is a two-way door: commit to adapting for a year, then reassess honestly.',
+            replyPt: 'Lembre que é uma porta de mão dupla: comprometa-se a se adaptar por um ano e depois reavalie com honestidade.',
+            correct: true,
+          },
+          {
+            label: 'Once you board the plane, you can never visit home again.',
+            reply: 'Once you board the plane, you can never visit home again.',
+            replyPt: 'Depois de embarcar no avião, você nunca mais pode visitar sua casa.',
+            wrongHintPt: 'Enxergar a mudança como um ciclo de aprendizado reduz o peso da decisão.',
+            correct: false,
+          },
+          {
+            label: 'Lisbon is famous for its yellow trams.',
+            reply: 'Lisbon is famous for its yellow trams.',
+            replyPt: 'Lisboa é famosa pelos seus bondes amarelos.',
+            wrongHintPt: 'Responda com uma perspectiva que ajude o Crux a decidir.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Treating the first year as an intentional chapter takes off so much pressure. I feel ready to talk it over with my family!',
+        pt: 'Encarar o primeiro ano como um capítulo intencional tira muito peso. Sinto-me pronto para conversar com minha família!',
+      },
+    ],
+  },
+  {
+    id: 24,
+    level: 'B2',
+    title: 'Digital Minimalism Experiment',
+    words: ['distraction', 'boundary', 'mindful', 'reclaim'],
+    steps: [
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I checked my screen-time report yesterday and realized I spend three hours a day scrolling without noticing.',
+        pt: 'Olhei meu relatório de tempo de tela ontem e percebi que passo três horas por dia rolando o feed sem perceber.',
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'I want to reclaim my attention, but deleting every app at once never lasts more than two days.',
+        pt: 'Quero recuperar minha atenção, mas apagar todos os aplicativos de uma vez nunca dura mais que dois dias.',
+        focus: 'reclaim',
+      },
+      {
+        type: 'choice',
+        prompt: 'Sugira limites práticos e graduais em vez de proibições extremas:',
+        options: [
+          {
+            label: 'Set one clear boundary first, like keeping your phone out of the bedroom and muting non-essential alerts.',
+            reply: 'Set one clear boundary first, like keeping your phone out of the bedroom and muting non-essential alerts.',
+            replyPt: 'Defina um limite claro primeiro, como deixar o celular fora do quarto e silenciar alertas não essenciais.',
+            correct: true,
+          },
+          {
+            label: 'Throw your phone into the river and buy a carrier pigeon.',
+            reply: 'Throw your phone into the river and buy a carrier pigeon.',
+            replyPt: 'Jogue seu celular no rio e compre um pombo-correio.',
+            wrongHintPt: 'Medidas radicais não se sustentam — proponha um limite ("boundary") realista.',
+            correct: false,
+          },
+          {
+            label: 'Download five more social apps to stay busier.',
+            reply: 'Download five more social apps to stay busier.',
+            replyPt: 'Baixe mais cinco redes sociais para ficar mais ocupado.',
+            wrongHintPt: 'Isso aumentaria ainda mais a distração.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Muting notifications already makes my phone feel quieter. What do you do when boredom hits?',
+        pt: 'Silenciar notificações já deixa meu celular mais silencioso. O que você faz quando bate o tédio?',
+      },
+      {
+        type: 'choice',
+        prompt: 'Sugira substituir o hábito automático por algo intencional, como ler ou caminhar:',
+        options: [
+          {
+            label: 'Replace the reflex with a mindful default — keep a book or notebook within reach instead.',
+            reply: 'Replace the reflex with a mindful default — keep a book or notebook within reach instead.',
+            replyPt: 'Substitua o reflexo por uma alternativa intencional — deixe um livro ou caderno ao alcance no lugar.',
+            correct: true,
+          },
+          {
+            label: 'Stare at the ceiling in panic until midnight.',
+            reply: 'Stare at the ceiling in panic until midnight.',
+            replyPt: 'Fique encarando o teto em pânico até meia-noite.',
+            wrongHintPt: 'Ter uma alternativa prazerosa e consciente facilita manter o novo hábito.',
+            correct: false,
+          },
+          {
+            label: 'Check your email every thirty seconds.',
+            reply: 'Check your email every thirty seconds.',
+            replyPt: 'Cheque seu e-mail a cada trinta segundos.',
+            wrongHintPt: 'Checar e-mail o tempo todo apenas troca uma distração por outra.',
+            correct: false,
+          },
+        ],
+      },
+      {
+        type: 'msg',
+        from: 'mico',
+        text: 'Putting a book on my nightstand tonight. Here is to less distraction and more real focus!',
+        pt: 'Vou colocar um livro na minha mesa de cabeceira hoje à noite. Um brinde a menos distração e mais foco real!',
+      },
+    ],
+  },
 ]
 
-function levelFor(num) {
-  return levels.find(l => num >= l.range[0] && num <= l.range[1])?.id ?? 'B2'
-}
-
-const openersByLevel = {
-  A1: [
-    ['Hey! Ready for a quick chat today?', 'Oi! Pronto para uma conversa rápida hoje?'],
-    ['Hi there! Look what I noticed today.', 'Oi! Olha o que eu notei hoje.'],
-    ['Good to see you! Let’s practice together.', 'Bom te ver! Vamos praticar juntos.'],
-    ['Hey friend! Guess what happened just now?', 'Ei, amigo! Adivinha o que acabou de acontecer?'],
-  ],
-  A2: [
-    ['Hey! I was thinking about something interesting.', 'Oi! Eu estava pensando em algo interessante.'],
-    ['You won’t believe what happened earlier today.', 'Você não vai acreditar no que aconteceu mais cedo hoje.'],
-    ['Quick question for you before we start!', 'Pergunta rápida para você antes de começarmos!'],
-    ['Hey! I saved a new story for us to talk about.', 'Oi! Guardei uma história nova para a gente conversar.'],
-  ],
-  B1: [
-    ['Hey! I’ve been curious about a situation from today.', 'Oi! Fiquei curioso com uma situação de hoje.'],
-    ['Let’s challenge our English a bit more today.', 'Vamos desafiar um pouco mais o nosso inglês hoje.'],
-    ['Something unexpected came up and reminded me of you.', 'Surgiu algo inesperado e me lembrou de você.'],
-    ['Have a minute? I want your opinion on something.', 'Tem um minuto? Quero sua opinião sobre uma coisa.'],
-  ],
-  B2: [
-    ['Ready for a deeper conversation today?', 'Pronto para uma conversa mais profunda hoje?'],
-    ['I came across a great topic for us to discuss.', 'Encontrei um ótimo tema para a gente discutir.'],
-    ['Let’s put these advanced words into a real chat.', 'Vamos colocar essas palavras avançadas em um papo real.'],
-    ['Here’s an interesting scenario — tell me what you think.', 'Aqui vai um cenário interessante — me diga o que você acha.'],
-  ],
-}
-
-const closersByLevel = {
-  A1: [
-    ['Nice! You got every word right today.', 'Mandou bem! Você acertou tudo hoje.'],
-    ['Awesome chat! See you in the next story.', 'Conversa incrível! Te vejo na próxima história.'],
-  ],
-  A2: [
-    ['Great job following the whole conversation!', 'Ótimo trabalho acompanhando a conversa inteira!'],
-    ['That was smooth! Ready for the next level soon.', 'Foi super fluido! Logo você avança de nível.'],
-  ],
-  B1: [
-    ['Impressive! You handled those expressions naturally.', 'Impressionante! Você lidou com essas expressões naturalmente.'],
-    ['Solid conversation. Your vocabulary is growing fast.', 'Conversa sólida. Seu vocabulário está crescendo rápido.'],
-  ],
-  B2: [
-    ['Brilliant! That sounded completely natural.', 'Brilhante! Isso soou completamente natural.'],
-    ['Sharp answers! You’re mastering complex contexts.', 'Respostas afiadas! Você está dominando contextos complexos.'],
-  ],
-}
-
-// Flatten all units across Books 1..6 (180 units total) and pick 100 progressively ordered units
-const allUnits = []
-for (const b of raw.books) {
-  for (const u of b.units) {
-    const cleanTitle = u.title.replace(/^Unit\s*\d+\s*:\s*/i, '').trim()
-    allUnits.push({ book: b.book, unit: u.unit, title: cleanTitle, cards: u.cards })
-  }
-}
-
-const selected = []
-for (let i = 0; i < 100; i++) {
-  const idx = Math.floor((i * (allUnits.length - 1)) / 99)
-  selected.push(allUnits[idx])
-}
-
-const stories = selected.map((u, idx) => {
-  const id = idx + 1
-  const level = levelFor(id)
-  const cards = u.cards
-  const c0 = cards[0]
-  const c1 = cards[Math.min(4, cards.length - 1)]
-  const c2 = cards[Math.min(9, cards.length - 1)]
-  const c3 = cards[Math.min(14, cards.length - 1)]
-  const distractorA = cards[Math.min(2, cards.length - 1)]
-  const distractorB = cards[Math.min(7, cards.length - 1)]
-  const distractorC = cards[Math.min(12, cards.length - 1)]
-
-  const [openEn, openPt] = openersByLevel[level][idx % openersByLevel[level].length]
-  const [closeEn, closePt] = closersByLevel[level][idx % closersByLevel[level].length]
-
-  // Build WhatsApp-style interactive chat steps
-  const steps = [
-    { type: 'msg', from: 'mico', text: openEn, pt: openPt },
-    { type: 'msg', from: 'mico', text: c0[2], pt: c0[4], focus: c0[0] },
-    {
-      type: 'choice',
-      prompt: `O que “${c0[0]}” significa nessa mensagem do Crux?`,
+const orderedStories = stories.map(story => ({
+  ...story,
+  steps: story.steps.map((step, stepIdx) => {
+    if (step.type !== 'choice') return step
+    const shift = (story.id + stepIdx) % step.options.length
+    return {
+      ...step,
       options: [
-        { label: c0[3], reply: `Got it! “${c0[0]}” means ${c0[3]}.`, replyPt: `Entendi! “${c0[0]}” significa ${c0[3]}.`, correct: true },
-        { label: distractorA[3], reply: `Actually, “${c0[0]}” means ${c0[3]}.`, replyPt: `Na verdade, “${c0[0]}” significa ${c0[3]}.`, correct: false },
-        { label: distractorB[3], reply: `Actually, “${c0[0]}” means ${c0[3]}.`, replyPt: `Na verdade, “${c0[0]}” significa ${c0[3]}.`, correct: false },
-      ].sort((a, b) => ((a.label.length + idx) % 3) - ((b.label.length + idx) % 3)),
-    },
-    { type: 'msg', from: 'mico', text: c1[2], pt: c1[4], focus: c1[0] },
-    { type: 'msg', from: 'mico', text: c2[2], pt: c2[4], focus: c2[0] },
-    {
-      type: 'choice',
-      prompt: `Como você responderia usando a palavra certa para “${c3[3]}”?`,
-      options: [
-        { label: c3[2], reply: c3[2], replyPt: c3[4], correct: true },
-        { label: distractorC[2], reply: distractorC[2], replyPt: distractorC[4], correct: false },
-      ].sort((a, b) => ((a.label.length + id) % 2) - ((b.label.length + id) % 2)),
-    },
-    { type: 'msg', from: 'mico', text: closeEn, pt: closePt },
-  ]
+        ...step.options.slice(shift),
+        ...step.options.slice(0, shift),
+      ],
+    }
+  }),
+}))
 
-  return {
-    id,
-    level,
-    title: u.title,
-    words: [c0[0], c1[0], c2[0], c3[0]],
-    steps,
-  }
-})
-
-writeFileSync('public/stories-100.json', JSON.stringify({ total: stories.length, stories }))
-console.log(`Generated public/stories-100.json with ${stories.length} stories!`)
+writeFileSync('public/stories-100.json', JSON.stringify({ total: orderedStories.length, stories: orderedStories }, null, 2))
+console.log(`Generated public/stories-100.json with ${orderedStories.length} curated stories!`)

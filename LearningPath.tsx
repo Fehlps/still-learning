@@ -36,17 +36,19 @@ export default function LearningPath({steps,current,completed,label,onStart}:Pro
     <ol className="trail-deck">
       {steps.map((name,i)=>{
         const active = i===current
-        const passed = i<count
+        const repeatCard = completed && i===0
+        const passed = !repeatCard && i<count
         const Icon = stepIcons[i] ?? Layers
-        const StatusIcon = passed ? Check : active ? (completed ? RotateCcw : ArrowRight) : LockKeyhole
-        return <li key={name} className={passed?'passed':active?'active':'locked'}>
+        const StatusIcon = repeatCard ? RotateCcw : passed ? Check : active ? ArrowRight : LockKeyhole
+        const statusText = repeatCard ? 'Pronta para repetir' : passed ? 'Concluída' : active ? `Etapa ${i+1}` : 'Bloqueada'
+        return <li key={name} className={repeatCard || active ? 'active' : passed ? 'passed' : 'locked'}>
           <button type="button" className="trail-step" disabled={!active} onClick={onStart}
             aria-current={active?'step':undefined}
             aria-label={active?`${name}: ${label}`:`${name}${passed?' concluída':' bloqueada'}`}>
             <div className="trail-card-top">
               <span className="trail-icon"><Icon size={18}/></span>
               <span className="trail-status">
-                {passed ? 'Concluída' : active ? `Etapa ${i+1}` : 'Bloqueada'}
+                {statusText}
               </span>
             </div>
             <div className="trail-card-body">

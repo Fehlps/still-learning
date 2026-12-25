@@ -62,7 +62,7 @@ test('cartões voltam para revisão e o progresso sobrevive à recarga sobre HTT
   await click(p, 'Mostrar tradução')
   await expect(p.locator('article')).toContainText(/concordar/i)
   await p.getByRole('button', { name: /^Parcial\b/i }).click()
-  await cards(p, 5)
+  await cards(p, 3)
   await p.reload()
   await p.getByRole('button', { name: /Vocabulário: Continuar missão/i }).click()
   await expect(p.locator('article')).toContainText(/agree/i)

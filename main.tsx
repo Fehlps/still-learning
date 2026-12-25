@@ -9,6 +9,7 @@ import LearningPath from './LearningPath'
 import Mission,{skills as modules,icons as exerciseIcons} from './Mission'
 import Stories from './Stories'
 import LevelTest,{levelLabels} from './LevelTest'
+import {clearLangSessionCaches} from './lessons'
 import {
   formatGreeting,
   profileDisplayName,
@@ -185,7 +186,7 @@ function App(){
   {storageError&&<p role="alert" className="storage-warning">O navegador não salvou suas alterações. Você pode continuar até fechar ou recarregar esta página.</p>}
   {testingLevel?<LevelTest lang={lang} onExit={()=>setTestingLevel(false)} onFinish={lvl=>{
    patch({level:lvl})
-   try{localStorage.removeItem(`still:practice-v1:${lang}:mission:0`);localStorage.removeItem(`still:practice-v1:${lang}:solo:0`)}catch{/*ignore*/}
+   clearLangSessionCaches(lang)
    setTestingLevel(false)
   }}/>:mode!==null?<Mission lang={lang} minutes={c.minutes} mode={mode} step={mode===-1?c.step:mode} onStep={step=>patch({step})} onExit={()=>play(null)} onDone={finish}/>:<>
    {!inStoryChat&&<header>

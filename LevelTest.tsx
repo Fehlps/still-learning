@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, Loader2, Sparkles, Volume2 } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Headphones, Loader2, Sparkles, Volume2 } from 'lucide-react'
 import './levelTest.css'
 import { speakText, stopSpeech, useSpeechStatus } from './speech'
-import type { Lang } from './lessons'
+import { CEFR_VOCAB_START, type CefrLevel, type Lang } from './lessons'
 
-export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2'
+export type { CefrLevel }
 
 type Question = {
   level: CefrLevel
@@ -152,18 +152,28 @@ const questionsByLang: Record<Lang, Question[]> = {
 }
 
 export const levelLabels: Record<CefrLevel, { short: string; desc: string; vocabStart: number; storiesBonus: number }> = {
-  A1: { short: 'A1 · Iniciante', desc: 'Começando pelas palavras essenciais e frases do dia a dia.', vocabStart: 0, storiesBonus: 0 },
-  A2: { short: 'A2 · Básico', desc: 'Avançando para situações cotidianas e histórias curtas.', vocabStart: 600, storiesBonus: 22 },
-  B1: { short: 'B1 · Intermediário', desc: 'Foco em fluência, conectivos e conversas naturais com o Crux.', vocabStart: 1200, storiesBonus: 47 },
-  B2: { short: 'B2 · Avançado', desc: 'Vocabulário rico, nuances e histórias de nível avançado.', vocabStart: 2400, storiesBonus: 72 },
+  A1: { short: 'A1 · Iniciante', desc: 'Começando pelas palavras essenciais e frases do dia a dia.', vocabStart: CEFR_VOCAB_START.A1, storiesBonus: 0 },
+  A2: { short: 'A2 · Básico', desc: 'Avançando para situações cotidianas e histórias curtas.', vocabStart: CEFR_VOCAB_START.A2, storiesBonus: 22 },
+  B1: { short: 'B1 · Intermediário', desc: 'Foco em fluência, conectivos e conversas naturais com o Crux.', vocabStart: CEFR_VOCAB_START.B1, storiesBonus: 47 },
+  B2: { short: 'B2 · Avançado', desc: 'Vocabulário rico, nuances e histórias de nível avançado.', vocabStart: CEFR_VOCAB_START.B2, storiesBonus: 72 },
 }
 
-function computeLevel(score: number, maxScore: number): CefrLevel {
+export function scoreLevelTest(
+  answers: (number | null)[],
+  lang: Lang = 'en'
+): { level: CefrLevel; score: number; maxScore: number } {
+  const questions = questionsByLang[lang]
+  const maxScore = questions.reduce((sum, q) => sum + q.weight, 0)
+  const score = questions.reduce(
+    (sum, q, idx) => sum + (answers[idx] === q.answer ? q.weight : 0),
+    0
+  )
   const ratio = maxScore ? score / maxScore : 0
-  if (ratio >= 0.82) return 'B2'
-  if (ratio >= 0.56) return 'B1'
-  if (ratio >= 0.32) return 'A2'
-  return 'A1'
+  let level: CefrLevel = 'A1'
+  if (ratio >= 0.80) level = 'B2'
+  else if (ratio >= 0.55) level = 'B1'
+  else if (ratio >= 0.25) level = 'A2'
+  return { level, score, maxScore }
 }
 
 type Props = {
@@ -176,32 +186,37 @@ export default function LevelTest({ lang, onExit, onFinish }: Props) {
   const questions = questionsByLang[lang]
   const [step, setStep] = useState(0)
   const [picked, setPicked] = useState<number | null>(null)
-  const [score, setScore] = useState(0)
-  const [result, setResult] = useState<CefrLevel | null>(null)
+  const [answers, setAnswers] = useState<(number | null)[]>([])
+  const [result, setResult] = useState<{ level: CefrLevel; score: number; maxScore: number } | null>(null)
 
-  const maxScore = questions.reduce((sum, q) => sum + q.weight, 0)
   const q = questions[step]
   const audioKey = `level:${step}`
   const audioState = useSpeechStatus(audioKey)
 
   useEffect(() => stopSpeech, [])
 
+  useEffect(() => {
+    if (result || q.kind !== 'audio') return
+    speakText(q.sentence, lang, 0.94, audioKey)
+    return stopSpeech
+  }, [step, result, q.kind, q.sentence, lang, audioKey])
+
   function handleNext() {
     if (picked === null) return
     stopSpeech()
-    const nextScore = score + (picked === q.answer ? q.weight : 0)
+    const nextAnswers = [...answers, picked]
     if (step + 1 < questions.length) {
-      setScore(nextScore)
+      setAnswers(nextAnswers)
       setPicked(null)
       setStep(step + 1)
     } else {
-      setScore(nextScore)
-      setResult(computeLevel(nextScore, maxScore))
+      setAnswers(nextAnswers)
+      setResult(scoreLevelTest(nextAnswers, lang))
     }
   }
 
   if (result) {
-    const info = levelLabels[result]
+    const info = levelLabels[result.level]
     return (
       <section className="slm lt-root" aria-label="Resultado do identificador de nível">
         <div className="slm-top">
@@ -214,13 +229,13 @@ export default function LevelTest({ lang, onExit, onFinish }: Props) {
             <h2>{info.short}</h2>
             <p>{info.desc}</p>
             <div className="lt-summary">
-              <div><small>Pontuação</small><b>{score} de {maxScore} pts</b></div>
+              <div><small>Pontuação</small><b>{result.score} de {result.maxScore} pts</b></div>
               <div><small>Trilha ajustada</small><b>Vocabulário + Histórias com o Crux</b></div>
             </div>
           </div>
           <div className="slm-card slm-action-card">
-            <button type="button" className="slm-cta lt-full" onClick={() => onFinish(result)}>
-              Aplicar nível {result} e começar <Check size={18} />
+            <button type="button" className="slm-cta lt-full" onClick={() => onFinish(result.level)}>
+              Aplicar nível {result.level} e começar <Check size={18} />
             </button>
           </div>
         </div>
@@ -245,17 +260,36 @@ export default function LevelTest({ lang, onExit, onFinish }: Props) {
             <strong>{step + 1} / {questions.length}</strong>
           </div>
           <h2>{q.prompt}</h2>
-          <blockquote lang={lang}>{q.sentence}</blockquote>
-          <button
-            type="button"
-            className="lt-audio-btn"
-            aria-busy={audioState === 'loading'}
-            data-audio-state={audioState}
-            onClick={() => speakText(q.sentence, lang, 0.94, audioKey)}
-          >
-            {audioState === 'loading' ? <Loader2 size={18} className="sl-audio-spin" aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
-            {audioState === 'loading' ? 'Carregando áudio…' : audioState === 'playing' ? 'Reproduzindo…' : 'Ouvir frase'}
-          </button>
+          {q.kind === 'audio' ? (
+            <div className="lt-audio-prompt">
+              <span className="lt-audio-badge"><Headphones size={15} aria-hidden="true" /> Compreensão auditiva</span>
+              <button
+                type="button"
+                className="lt-audio-btn lt-audio-hero"
+                aria-busy={audioState === 'loading'}
+                data-audio-state={audioState}
+                onClick={() => speakText(q.sentence, lang, 0.94, audioKey)}
+              >
+                {audioState === 'loading' ? <Loader2 size={20} className="sl-audio-spin" aria-hidden="true" /> : <Volume2 size={20} aria-hidden="true" />}
+                {audioState === 'loading' ? 'Carregando áudio…' : audioState === 'playing' ? 'Reproduzindo áudio…' : 'Ouvir frase novamente'}
+              </button>
+              <small>Ouça com atenção e escolha a melhor resposta abaixo.</small>
+            </div>
+          ) : (
+            <>
+              <blockquote lang={lang}>{q.sentence}</blockquote>
+              <button
+                type="button"
+                className="lt-audio-btn"
+                aria-busy={audioState === 'loading'}
+                data-audio-state={audioState}
+                onClick={() => speakText(q.sentence, lang, 0.94, audioKey)}
+              >
+                {audioState === 'loading' ? <Loader2 size={18} className="sl-audio-spin" aria-hidden="true" /> : <Volume2 size={18} aria-hidden="true" />}
+                {audioState === 'loading' ? 'Carregando áudio…' : audioState === 'playing' ? 'Reproduzindo…' : 'Ouvir frase'}
+              </button>
+            </>
+          )}
         </div>
 
         <div className="slm-card slm-action-card">

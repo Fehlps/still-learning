@@ -11,7 +11,7 @@ import {
 } from './lessons'
 import {speakText, stopSpeech} from './speech'
 
-type Props = {lang:Lang, storageKey:string, onDone:()=>void, label:string, kicker?:ReactNode}
+type Props = {lang:Lang, storageKey:string, onDone:()=>void, label:string, kicker?:ReactNode, sessionSize?:number}
 type Draft = {index:number, words:string[], checked:boolean}
 const start:Draft = {index:0, words:[], checked:false}
 
@@ -34,8 +34,9 @@ function restore(storageKey:string, lang:Lang, tasks:PhraseExercise[]):Draft {
 
 export default function Phrases(props:Props) {
   const offset = readOffset(props.lang)
+  const size = props.sessionSize ?? 3
   const [tasks, setTasks] = useState<PhraseExercise[]>(() =>
-    buildPhraseSession(props.lang === 'en' ? getCachedEnglishCatalog() : spanishCatalog, props.lang, offset)
+    buildPhraseSession(props.lang === 'en' ? getCachedEnglishCatalog() : spanishCatalog, props.lang, offset, size)
   )
   const [interacted, setInteracted] = useState(false)
 
@@ -44,13 +45,13 @@ export default function Phrases(props:Props) {
     let active = true
     loadEnglishCatalog().then(catalog => {
       if (active && !interacted) {
-        setTasks(buildPhraseSession(catalog, 'en', offset))
+        setTasks(buildPhraseSession(catalog, 'en', offset, size))
       }
     })
     return () => { active = false }
-  }, [props.lang, offset, interacted])
+  }, [props.lang, offset, size, interacted])
 
-  return <Practice key={props.lang+props.storageKey} {...props} tasks={tasks} offset={offset} onInteract={()=>setInteracted(true)}/>
+  return <Practice key={props.lang+props.storageKey+':'+size} {...props} tasks={tasks} offset={offset} onInteract={()=>setInteracted(true)}/>
 }
 
 function Practice({lang, storageKey, onDone, label, kicker, tasks, offset, onInteract}:Props & {tasks:PhraseExercise[], offset:number, onInteract:()=>void}) {
@@ -58,7 +59,8 @@ function Practice({lang, storageKey, onDone, label, kicker, tasks, offset, onInt
   const [saveError,setSaveError] = useState(false)
   const title = useRef<HTMLHeadingElement>(null)
   const safeIdx = Math.min(index, tasks.length - 1)
-  const {pt,answer,parts,bank,note} = tasks[safeIdx]
+  const {pt,answer,parts,bank,note,ending,hint} = tasks[safeIdx]
+  const punct = ending ?? '.'
   const full = words.length===answer.length
   const mistake = answer.findIndex((word,i)=>words[i]!==word)
   const passed = checked && mistake===-1
@@ -82,9 +84,9 @@ function Practice({lang, storageKey, onDone, label, kicker, tasks, offset, onInt
       if (full) {
         save({index:safeIdx,words,checked:true})
         if (answer.every((w,i)=>words[i]===w)) {
-          const sentence = parts
+          const sentence = (parts
             ? [parts[0], ...answer.map((w,i)=>[w, parts[i+1]].filter(Boolean).join(' '))].filter(Boolean).join(' ')
-            : answer.join(' ')
+            : answer.join(' ')) + punct
           speakText(sentence, lang)
         }
       }
@@ -116,7 +118,7 @@ function Practice({lang, storageKey, onDone, label, kicker, tasks, offset, onInt
             onClick={()=>edit(words.filter((_,j)=>j!==i))}><span lang={lang}>{words[i]}</span></button>
             : <span className="slp-gap" role="img" aria-label={'Espaço '+(i+1)}/>}
           {i===answer.length-1 && parts?.[i+1] && <span lang={lang}>{parts[i+1]}</span>}
-          {i===answer.length-1 && '.'}
+          {i===answer.length-1 && punct}
         </span>)}
       </div>
     </div>
@@ -129,7 +131,7 @@ function Practice({lang, storageKey, onDone, label, kicker, tasks, offset, onInt
       <div role="status">
         {checked && <div className="slm-feedback">
           <strong>{passed ? 'Isso mesmo!' : 'Revise a '+(mistake+1)+'ª '+(parts ? 'lacuna' : 'palavra')+'.'}</strong>
-          <div>{note}</div>
+          <div>{passed ? note : (hint ?? 'Releia a tradução em português e tente outra opção.')}</div>
           {!passed && <button type="button" onClick={()=>edit(words.slice(0,mistake))}>Refazer a partir daqui</button>}
         </div>}
       </div>
