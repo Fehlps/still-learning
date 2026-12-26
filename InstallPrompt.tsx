@@ -155,17 +155,24 @@ export function InstallGuideModal({
         {isIos ? (
           <ol className="install-steps">
             <li>
+              <span className="install-step-icon"><Smartphone size={18} aria-hidden="true" /></span>
+              <div>
+                <b>1. Abra no Safari</b>
+                <small>Se abriu pelo WhatsApp ou outro app, toque no ícone da bússola para abrir no Safari.</small>
+              </div>
+            </li>
+            <li>
               <span className="install-step-icon"><Share size={18} aria-hidden="true" /></span>
               <div>
-                <b>1. Toque em Compartilhar</b>
-                <small>No Safari, toque no ícone de quadrado com seta para cima na barra inferior.</small>
+                <b>2. Toque em Compartilhar</b>
+                <small>Na barra inferior do Safari, toque em <strong>•••</strong> e depois em <strong>Compartilhar</strong> (ou direto no ícone de quadrado com seta para cima).</small>
               </div>
             </li>
             <li>
               <span className="install-step-icon"><PlusSquare size={18} aria-hidden="true" /></span>
               <div>
-                <b>2. Adicionar à Tela de Início</b>
-                <small>Role o menu, toque em “Adicionar à Tela de Início” e confirme em “Adicionar”.</small>
+                <b>3. Adicionar à Tela de Início</b>
+                <small>Toque em <strong>Mais</strong> (ou role o menu), escolha “Adicionar à Tela de Início” e confirme em “Adicionar”.</small>
               </div>
             </li>
           </ol>

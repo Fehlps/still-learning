@@ -237,10 +237,23 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
   const [waveLive,setWaveLive] = useState(false)
   const recognition = useRef<Recognition|null>(null)
   const rec = useRef<MediaRecorder|null>(null)
+  const streamRef = useRef<MediaStream|null>(null)
+  const chunksRef = useRef<Blob[]>([])
+  const mimeTypeRef = useRef('')
+  const transcriptRef = useRef('')
+  const finalizedRef = useRef(false)
+  const stopTimerRef = useRef<number|null>(null)
   const waveBox = useRef<HTMLDivElement|null>(null)
   const audioCtx = useRef<AudioContext|null>(null)
   const raf = useRef(0)
   const request = useRef(0)
+
+  function clearStopTimer() {
+    if(stopTimerRef.current !== null) {
+      clearTimeout(stopTimerRef.current)
+      stopTimerRef.current = null
+    }
+  }
 
   function stopWave() {
     if(raf.current) { cancelAnimationFrame(raf.current); raf.current = 0 }
@@ -285,12 +298,20 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
 
   function release() {
     request.current++
+    clearStopTimer()
     stopWave()
     const active = recognition.current
     recognition.current = null
     try { active?.abort() } catch { /* ignore */ }
-    rec.current?.stream.getTracks().forEach(track=>track.stop())
+    const activeRec = rec.current
     rec.current = null
+    try {
+      if(activeRec && activeRec.state !== 'inactive') activeRec.stop()
+    } catch { /* ignore */ }
+    streamRef.current?.getTracks().forEach(track=>track.stop())
+    streamRef.current = null
+    chunksRef.current = []
+    mimeTypeRef.current = ''
   }
 
   useLayoutEffect(()=>()=>{ release(); stopSpeech() },[])
@@ -300,17 +321,57 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
     release()
     setWaveLive(false)
     setUrl('')
+    transcriptRef.current = ''
     setTranscript('')
     setSeconds(0)
     setError(message)
     setPhase('idle')
   }
 
+  function finalizeRecording(id:number) {
+    if(id!==request.current || finalizedRef.current) return
+    finalizedRef.current = true
+    clearStopTimer()
+    stopWave()
+    setWaveLive(false)
+    streamRef.current?.getTracks().forEach(track=>track.stop())
+    streamRef.current = null
+    rec.current = null
+    const chunks = chunksRef.current
+    chunksRef.current = []
+    if(chunks.length) {
+      setUrl(URL.createObjectURL(new Blob(chunks,{type:mimeTypeRef.current || chunks[0].type})))
+      setPhase('recorded')
+      return
+    }
+    if(transcriptRef.current) {
+      setPhase('verified')
+      return
+    }
+    reset('O áudio ficou vazio. Tente novamente.')
+  }
+
   function stop() {
+    const id = request.current
+    if(finalizedRef.current) return
+    stopWave()
+    setWaveLive(false)
+    const activeRecognition = recognition.current
+    recognition.current = null
+    try { activeRecognition?.stop() } catch { /* ignore */ }
+    const activeRec = rec.current
+    if(!activeRec || activeRec.state==='inactive') {
+      finalizeRecording(id)
+      return
+    }
+    clearStopTimer()
+    // Fallback watchdog for iOS Safari where MediaRecorder.stop() may fail to fire onstop
+    stopTimerRef.current = window.setTimeout(()=>finalizeRecording(id), 1000)
     try {
-      recognition.current?.stop()
-      if(rec.current?.state==='recording') rec.current.stop()
-    } catch { reset('Não foi possível finalizar a gravação. Tente novamente.') }
+      activeRec.stop()
+    } catch {
+      finalizeRecording(id)
+    }
   }
 
   useEffect(()=>{
@@ -318,7 +379,7 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
     const id = request.current
     const start = Date.now()
     const timer = window.setInterval(()=>{
-      if(id!==request.current) return
+      if(id!==request.current || finalizedRef.current) return
       const elapsed = Math.floor((Date.now()-start)/1000)
       setSeconds(elapsed)
       if(elapsed>=60) stop()
@@ -334,29 +395,39 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
     }
     stopSpeech()
     setError('')
+    transcriptRef.current = ''
     setTranscript('')
     if(url) { URL.revokeObjectURL(url); setUrl('') }
     const id = ++request.current
+    finalizedRef.current = false
+    clearStopTimer()
+    chunksRef.current = []
+    mimeTypeRef.current = ''
     setPhase('waiting')
     let stream:MediaStream|undefined
     try {
       stream = await navigator.mediaDevices.getUserMedia({audio:true})
       if(request.current!==id) { stream.getTracks().forEach(track=>track.stop()); return }
+      streamRef.current = stream
       const recorder = new MediaRecorder(stream)
       rec.current = recorder
-      const chunks:Blob[] = []
-      recorder.ondataavailable = e=>{ if(e.data.size) chunks.push(e.data) }
+      mimeTypeRef.current = recorder.mimeType || ''
+      recorder.ondataavailable = e=>{
+        if(e.data.size) {
+          chunksRef.current.push(e.data)
+          if(!mimeTypeRef.current && e.data.type) mimeTypeRef.current = e.data.type
+        }
+      }
       recorder.onerror = ()=>{
-        if(id===request.current) reset('Gravação interrompida. Tente novamente.')
+        if(id===request.current && !finalizedRef.current) reset('Gravação interrompida. Tente novamente.')
       }
       recorder.onstop = ()=>{
-        if(id!==request.current) return
-        stopWave()
-        stream?.getTracks().forEach(track=>track.stop())
-        rec.current = null
-        if(!chunks.length) return reset('O áudio ficou vazio. Tente novamente.')
-        setUrl(URL.createObjectURL(new Blob(chunks,{type:recorder.mimeType || chunks[0].type})))
-        setPhase('recorded')
+        finalizeRecording(id)
+      }
+      for(const track of stream.getAudioTracks()) {
+        track.onended = ()=>{
+          if(id===request.current && !finalizedRef.current) stop()
+        }
       }
       if(Engine) {
         try {
@@ -367,20 +438,28 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
           session.interimResults = false
           session.onresult = e=>{
             const heard = Array.from(e.results,r=>r[0].transcript).join(' ').trim()
-            if(heard) setTranscript(heard)
+            if(heard) {
+              transcriptRef.current = heard
+              setTranscript(heard)
+            }
           }
           session.onerror = ()=>{ /* Audio recording still succeeds independently. */ }
           session.onend = ()=>{ /* Keep recorded state. */ }
           session.start()
         } catch { /* Proceed with audio recording. */ }
       }
-      recorder.start()
+      try {
+        recorder.start(250)
+      } catch {
+        recorder.start()
+      }
       setWaveLive(false)
       setSeconds(0)
       setPhase('recording')
       startWave(stream,id)
     } catch {
       stream?.getTracks().forEach(track=>track.stop())
+      streamRef.current = null
       if(request.current===id) reset(micError)
     }
   }

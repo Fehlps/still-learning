@@ -328,13 +328,20 @@ export async function deleteCloudProgress(
   return error ? { ok: false, error: error.message } : { ok: true }
 }
 
+export function formatAuthError(message: string): string {
+  if (/signups?\s+not\s+allowed/i.test(message)) {
+    return 'Novos cadastros estão desativados no servidor de autenticação no momento. Tente novamente em breve.'
+  }
+  return message
+}
+
 export async function sendMagicLink(email: string): Promise<{ error?: string }> {
   if (!supabase) return { error: 'Supabase ainda não configurado neste ambiente.' }
   const { error } = await supabase.auth.signInWithOtp({
     email: email.trim(),
     options: { emailRedirectTo: window.location.origin },
   })
-  return error ? { error: error.message } : {}
+  return error ? { error: formatAuthError(error.message) } : {}
 }
 
 export async function signOutCloud(): Promise<Profile> {

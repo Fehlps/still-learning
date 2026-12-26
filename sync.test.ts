@@ -2,6 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import {
   clearLocalProgress,
   deleteCloudProgress,
+  formatAuthError,
   mergeCloudSnapshot,
   parseAuthCallbackError,
   validateCloudProfile,
@@ -293,5 +294,12 @@ describe('parseAuthCallbackError', () => {
     expect(parseAuthCallbackError('', '#error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired')).toMatch(/expirou/i)
     expect(parseAuthCallbackError('?error=access_denied&error_description=Something+went+wrong', '')).toContain('Something went wrong')
     expect(parseAuthCallbackError('', '')).toBeNull()
+  })
+})
+
+describe('formatAuthError', () => {
+  it('translates signup disabled instance error into Portuguese', () => {
+    expect(formatAuthError('Signups not allowed for this instance')).toMatch(/desativados/i)
+    expect(formatAuthError('Rate limit exceeded')).toBe('Rate limit exceeded')
   })
 })

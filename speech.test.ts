@@ -3,6 +3,7 @@ import {
   AUDIO_CACHE_MAX,
   clearAudioCache,
   getSpeechStatus,
+  sanitizeForSpeech,
   speakText,
   stopSpeech,
   subscribeSpeech,
@@ -180,5 +181,21 @@ describe('speech client audio engine', () => {
 
     expect(capturedSignal?.aborted).toBe(true)
     expect(getSpeechStatus()).toEqual({ state: 'idle' })
+  })
+
+  it('replaces underscore blanks with a natural pause so TTS never reads "underscore"', () => {
+    expect(sanitizeForSpeech('She ___ to visit her grandmother this weekend.')).toBe(
+      'She ... to visit her grandmother this weekend.',
+    )
+    expect(sanitizeForSpeech('If I ___ more time yesterday, I would have finished the report.')).toBe(
+      'If I ... more time yesterday, I would have finished the report.',
+    )
+
+    globalThis.fetch = vi.fn(() => new Promise<Response>(() => {})) as unknown as typeof fetch
+    speakText('She ___ to visit her grandmother this weekend.', 'en', 0.94, 'level:1')
+    expect(globalThis.fetch).toHaveBeenCalledWith(
+      '/api/tts?lang=en&q=She%20...%20to%20visit%20her%20grandmother%20this%20weekend.',
+      expect.any(Object),
+    )
   })
 })

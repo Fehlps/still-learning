@@ -246,8 +246,15 @@ export function stopSpeech() {
   setStatus(IDLE_STATUS)
 }
 
+export function sanitizeForSpeech(text: string): string {
+  return text
+    .replace(/\s*_+\s*/g, ' ... ')
+    .replace(/\s+/g, ' ')
+    .trim()
+}
+
 export function speakText(text: string, lang: Lang, rate = 0.96, key?: string) {
-  const clean = text.trim()
+  const clean = sanitizeForSpeech(text)
   if (!clean || typeof window === 'undefined') return
 
   const effectiveKey = key ?? clean
