@@ -1,6 +1,6 @@
 import { createClient, type Session, type SupabaseClient } from '@supabase/supabase-js'
 import { readProfile, type Course, type Log, type Profile } from './profile'
-import type { CefrLevel } from './lessons'
+import { VALID_RETENTIONS, type CefrLevel, type SrsRetention, type SrsSettings } from './lessons'
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined
 const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined
@@ -97,6 +97,17 @@ function validateCourse(raw: unknown): Course | null {
   if (typeof raw.level === 'string' && VALID_LEVELS.has(raw.level as CefrLevel)) {
     course.level = raw.level as CefrLevel
   }
+  if (isPlainObject(raw.srs)) {
+    const retention = raw.srs.retention
+    if (typeof retention === 'number' && VALID_RETENTIONS.includes(retention as SrsRetention)) {
+      const srs: SrsSettings = { retention: retention as SrsRetention }
+      const newPerDay = finiteNumber(raw.srs.newPerDay)
+      if (newPerDay !== null && Number.isInteger(newPerDay) && newPerDay >= 1 && newPerDay <= 50) {
+        srs.newPerDay = newPerDay
+      }
+      course.srs = srs
+    }
+  }
   return course
 }
 
@@ -138,6 +149,8 @@ function mergeCourse(local: Course, cloud: Course): Course {
   }
   const level = local.level ?? cloud.level
   if (level) merged.level = level
+  const srs = local.srs ?? cloud.srs
+  if (srs) merged.srs = srs
   return merged
 }
 

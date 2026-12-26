@@ -45,61 +45,76 @@ beforeEach(() => {
   })
 })
 
-describe('SRS schedule computation (computeNextSrs & formatSrsInterval)', () => {
+describe('FSRS schedule computation (computeNextSrs & formatSrsInterval)', () => {
   const now = 1_700_000_000_000
   const day = 86_400_000
 
-  it('computes initial intervals for a fresh card across all three ratings', () => {
-    const again = computeNextSrs(undefined, 'again', now)
-    expect(again).toEqual({
-      reps: 0,
-      interval: 0.01,
-      ease: 2.3,
-      lastRating: 'again',
-      nextDue: now + 0.01 * day,
-      lastReviewed: now,
-    })
+  it('computes monotonic FSRS initial intervals across all four ratings (again < hard < good < easy)', () => {
+    const again = computeNextSrs(undefined, 'again', now, 0.9)
+    const hard = computeNextSrs(undefined, 'hard', now, 0.9)
+    const good = computeNextSrs(undefined, 'good', now, 0.9)
+    const easy = computeNextSrs(undefined, 'easy', now, 0.9)
 
-    const partial = computeNextSrs(undefined, 'partial', now)
-    expect(partial).toEqual({
-      reps: 1,
-      interval: 1,
-      ease: 2.4,
-      lastRating: 'partial',
-      nextDue: now + 1 * day,
-      lastReviewed: now,
-    })
+    expect(again.reps).toBe(0)
+    expect(again.interval).toBe(0.01)
+    expect(again.lapses).toBe(1)
+    expect(again.stability).toBeGreaterThan(0)
+    expect(again.difficulty).toBeGreaterThan(0)
+    expect(again.nextDue).toBe(now + 0.01 * day)
 
-    const easy = computeNextSrs(undefined, 'easy', now)
-    expect(easy).toEqual({
-      reps: 1,
-      interval: 3,
-      ease: 2.6,
-      lastRating: 'easy',
-      nextDue: now + 3 * day,
-      lastReviewed: now,
-    })
+    expect(hard.reps).toBe(1)
+    expect(hard.interval).toBe(1)
+    expect(hard.lastRating).toBe('hard')
+
+    expect(good.reps).toBe(1)
+    expect(good.interval).toBe(3)
+    expect(good.lastRating).toBe('good')
+
+    expect(easy.reps).toBe(1)
+    expect(easy.interval).toBe(7)
+    expect(easy.lastRating).toBe('easy')
+
+    expect(again.interval).toBeLessThan(hard.interval)
+    expect(hard.interval).toBeLessThan(good.interval)
+    expect(good.interval).toBeLessThan(easy.interval)
+
+    // Backward-compatible legacy 'partial' rating maps to 'hard'
+    const partial = computeNextSrs(undefined, 'partial', now, 0.9)
+    expect(partial).toEqual(hard)
   })
 
-  it('grows intervals on subsequent reviews and clamps ease between 1.3 and 3.0', () => {
-    const prev: SrsRecord = { reps: 2, interval: 6, ease: 2.6, lastRating: 'easy', nextDue: now }
+  it('scales intervals with desired retention (85% longer than 90% longer than 92%) and migrates legacy SM-2 records', () => {
+    const legacySm2: SrsRecord = {
+      reps: 2,
+      interval: 6,
+      ease: 2.5,
+      lastRating: 'easy',
+      nextDue: now,
+      lastReviewed: now - 6 * day,
+    }
 
-    const partial = computeNextSrs(prev, 'partial', now)
-    expect(partial.reps).toBe(3)
-    expect(partial.interval).toBe(7)
-    expect(partial.ease).toBeCloseTo(2.5, 5)
+    const r85 = computeNextSrs(legacySm2, 'good', now, 0.85)
+    const r90 = computeNextSrs(legacySm2, 'good', now, 0.9)
+    const r92 = computeNextSrs(legacySm2, 'good', now, 0.92)
 
-    const easy = computeNextSrs(prev, 'easy', now)
-    expect(easy.reps).toBe(3)
-    expect(easy.interval).toBe(16)
-    expect(easy.ease).toBeCloseTo(2.7, 5)
+    expect(r85.interval).toBeGreaterThan(r90.interval)
+    expect(r90.interval).toBeGreaterThan(r92.interval)
+    expect(r90.reps).toBe(3)
+    expect(r90.stability).toBeGreaterThan(legacySm2.interval)
 
-    const floored = computeNextSrs({ ...prev, ease: 1.35 }, 'again', now)
-    expect(floored.ease).toBe(1.3)
-    expect(floored.reps).toBe(0)
+    // Monotonic ordering on subsequent reviews
+    const hard = computeNextSrs(legacySm2, 'hard', now, 0.9)
+    const easy = computeNextSrs(legacySm2, 'easy', now, 0.9)
+    expect(hard.interval).toBeLessThan(r90.interval)
+    expect(r90.interval).toBeLessThan(easy.interval)
 
-    const capped = computeNextSrs({ ...prev, ease: 2.95 }, 'easy', now)
-    expect(capped.ease).toBe(3.0)
+    // Lapse resets reps to 0, increments lapses, and shrinks stability without trapping difficulty out of [1, 10]
+    const lapsed = computeNextSrs(legacySm2, 'again', now, 0.9)
+    expect(lapsed.reps).toBe(0)
+    expect(lapsed.interval).toBe(0.01)
+    expect(lapsed.lapses).toBe(1)
+    expect(lapsed.difficulty).toBeGreaterThanOrEqual(1)
+    expect(lapsed.difficulty).toBeLessThanOrEqual(10)
   })
 
   it('formats intervals into natural PT-BR labels', () => {
@@ -117,17 +132,17 @@ describe('SRS schedule computation (computeNextSrs & formatSrsInterval)', () => 
 describe('SRS single-recording per session (recordSrsForSession)', () => {
   it('records SRS only on the first rating of a word in a session and skips subsequent ratings', () => {
     const t0 = 1_700_000_000_000
-    const first = recordSrsForSession('en', 'agree', 'partial', [], t0)
+    const first = recordSrsForSession('en', 'agree', 'hard', [], t0)
     expect(first.recorded).toBe(true)
     expect(first.recordedWords).toEqual(['agree'])
 
     const afterFirst = readSrsStore('en').agree
     expect(afterFirst.reps).toBe(1)
     expect(afterFirst.interval).toBe(1)
-    expect(afterFirst.ease).toBeCloseTo(2.4, 5)
+    expect(afterFirst.lastRating).toBe('hard')
 
     // Re-practiced in the same session and now remembered: must NOT double-record SRS
-    const second = recordSrsForSession('en', 'agree', 'easy', first.recordedWords, t0 + 60_000)
+    const second = recordSrsForSession('en', 'agree', 'good', first.recordedWords, t0 + 60_000)
     expect(second.recorded).toBe(false)
     expect(second.recordedWords).toEqual(['agree'])
 
@@ -136,7 +151,29 @@ describe('SRS single-recording per session (recordSrsForSession)', () => {
   })
 })
 
-describe('selectVocabSession soonest-due fallback', () => {
+describe('selectVocabSession due/new separation and soonest-due fallback', () => {
+  it('combines due reviews plus explicit newPerDay limit when configured', () => {
+    const now = Date.now()
+    const day = 86_400_000
+    const catalog: CardItem[] = ['w1', 'w2', 'w3', 'w4', 'w5', 'w6', 'w7'].map(word => ({
+      word,
+      example: `Example ${word}.`,
+      meaning: word,
+      translation: word,
+      usage: word,
+    }))
+    localStorage.setItem(
+      'still:srs-v1:en',
+      JSON.stringify({
+        w1: { reps: 1, interval: 1, ease: 2.5, lastRating: 'good', nextDue: now - 2 * day },
+        w2: { reps: 1, interval: 1, ease: 2.5, lastRating: 'good', nextDue: now - 1 * day },
+      }),
+    )
+
+    const picked = selectVocabSession(catalog, 'en', 4, { newLimit: 3 })
+    expect(picked.map(c => c.word)).toEqual(['w1', 'w2', 'w3', 'w4', 'w5'])
+  })
+
   it('picks soonest-due cards sorted by nextDue ascending when no due or fresh cards exist', () => {
     const now = Date.now()
     const day = 86_400_000
@@ -150,11 +187,11 @@ describe('selectVocabSession soonest-due fallback', () => {
 
     const store: Record<string, SrsRecord> = {
       alpha: { reps: 2, interval: 10, ease: 2.5, lastRating: 'easy', nextDue: now + 10 * day },
-      bravo: { reps: 1, interval: 2, ease: 2.5, lastRating: 'partial', nextDue: now + 2 * day },
+      bravo: { reps: 1, interval: 2, ease: 2.5, lastRating: 'hard', nextDue: now + 2 * day },
       charlie: { reps: 3, interval: 15, ease: 2.6, lastRating: 'easy', nextDue: now + 15 * day },
-      delta: { reps: 1, interval: 1, ease: 2.4, lastRating: 'partial', nextDue: now + 1 * day },
-      echo: { reps: 2, interval: 5, ease: 2.5, lastRating: 'easy', nextDue: now + 5 * day },
-      foxtrot: { reps: 1, interval: 3, ease: 2.5, lastRating: 'easy', nextDue: now + 3 * day },
+      delta: { reps: 1, interval: 1, ease: 2.4, lastRating: 'hard', nextDue: now + 1 * day },
+      echo: { reps: 2, interval: 5, ease: 2.5, lastRating: 'good', nextDue: now + 5 * day },
+      foxtrot: { reps: 1, interval: 3, ease: 2.5, lastRating: 'good', nextDue: now + 3 * day },
     }
     localStorage.setItem('still:srs-v1:en', JSON.stringify(store))
 

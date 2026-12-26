@@ -13,7 +13,7 @@ async function step(p, i) {
 async function cards(p, n = 6) {
   for (let i = 0; i < n; i++) {
     await click(p, 'Mostrar tradução')
-    await p.getByRole('button', { name: /^Lembro\b/i }).click()
+    await p.getByRole('button', { name: /^Bom\b/i }).click()
   }
 }
 
@@ -61,7 +61,7 @@ test('cartões voltam para revisão e o progresso sobrevive à recarga sobre HTT
   await expect(p.locator('.sl-cards-photo')).toHaveAttribute('src', /agree\.jpg$/)
   await click(p, 'Mostrar tradução')
   await expect(p.locator('article')).toContainText(/concordar/i)
-  await p.getByRole('button', { name: /^Parcial\b/i }).click()
+  await p.getByRole('button', { name: /^Difícil\b/i }).click()
   await cards(p, 3)
   await p.reload()
   await p.getByRole('button', { name: /Vocabulário: Continuar missão/i }).click()

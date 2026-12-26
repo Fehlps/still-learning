@@ -8,6 +8,26 @@
 .slm .sl-cards-head {
   margin-bottom:14px;
 }
+.slm .sl-cards-meta {
+  display:flex;
+  align-items:center;
+  gap:8px;
+}
+.slm .sl-cards-tag {
+  font-size:11px;
+  font-weight:750;
+  letter-spacing:.03em;
+  padding:3px 8px;
+  border-radius:999px;
+  background:rgba(140,214,255,0.12);
+  border:1px solid rgba(140,214,255,0.28);
+  color:var(--accent);
+}
+.slm .sl-cards-tag.is-review {
+  background:rgba(251,191,36,0.12);
+  border-color:rgba(251,191,36,0.3);
+  color:#fcd34d;
+}
 .slm .sl-cards-head strong {
   font-size:13.5px;
   color:var(--ink);
@@ -193,15 +213,16 @@
 }
 .slm .sl-cards-ratings {
   display:grid;
-  grid-template-columns:repeat(3, minmax(0, 1fr));
-  gap:10px;
+  grid-template-columns:repeat(4, minmax(0, 1fr));
+  gap:8px;
 }
 .slm .sl-cards-ratings button {
   flex-direction:column;
   gap:3px;
   width:100%;
   min-width:0;
-  padding:13px 8px;
+  min-height:54px;
+  padding:12px 6px;
   border-radius:14px;
   border:1px solid var(--glass-border);
   -webkit-backdrop-filter:blur(18px) saturate(140%);
@@ -211,20 +232,26 @@
   transition:transform .16s, border-color .16s, background .16s, box-shadow .16s;
 }
 .slm .sl-cards-ratings button b {
-  font-size:14px;
+  font-size:13.5px;
   font-weight:750;
   line-height:1.2;
 }
 .slm .sl-cards-ratings button span {
-  font-size:11.5px;
+  font-size:11px;
   font-weight:600;
-  color:rgba(243,245,248,0.64);
+  color:rgba(243,245,248,0.68);
 }
-@media(max-width:380px) {
-  .slm .sl-cards-ratings {gap:6px}
-  .slm .sl-cards-ratings button {padding:11px 4px}
-  .slm .sl-cards-ratings button b {font-size:12.5px}
-  .slm .sl-cards-ratings button span {font-size:10.5px}
+@media(max-width:440px) {
+  .slm .sl-cards-ratings {
+    grid-template-columns:repeat(2, minmax(0, 1fr));
+    gap:8px;
+  }
+  .slm .sl-cards-ratings button {
+    min-height:52px;
+    padding:11px 8px;
+  }
+  .slm .sl-cards-ratings button b {font-size:13.5px}
+  .slm .sl-cards-ratings button span {font-size:11px}
 }
 .slm .sl-cards-ratings .sl-rate-again {
   background:linear-gradient(145deg, rgba(248,113,113,0.16), rgba(239,68,68,0.06));
@@ -235,14 +262,23 @@
   background:linear-gradient(145deg, rgba(248,113,113,0.24), rgba(239,68,68,0.1));
   border-color:rgba(248,113,113,0.58);
 }
-.slm .sl-cards-ratings .sl-rate-partial {
+.slm .sl-cards-ratings .sl-rate-hard {
   background:linear-gradient(145deg, rgba(251,191,36,0.15), rgba(245,158,11,0.055));
   border-color:rgba(251,191,36,0.34);
 }
-.slm .sl-cards-ratings .sl-rate-partial b {color:#fcd34d}
-.slm .sl-cards-ratings .sl-rate-partial:hover {
+.slm .sl-cards-ratings .sl-rate-hard b {color:#fcd34d}
+.slm .sl-cards-ratings .sl-rate-hard:hover {
   background:linear-gradient(145deg, rgba(251,191,36,0.23), rgba(245,158,11,0.1));
   border-color:rgba(251,191,36,0.58);
+}
+.slm .sl-cards-ratings .sl-rate-good {
+  background:linear-gradient(145deg, rgba(140,214,255,0.17), rgba(56,189,248,0.065));
+  border-color:rgba(140,214,255,0.38);
+}
+.slm .sl-cards-ratings .sl-rate-good b {color:#93dcff}
+.slm .sl-cards-ratings .sl-rate-good:hover {
+  background:linear-gradient(145deg, rgba(140,214,255,0.26), rgba(56,189,248,0.12));
+  border-color:rgba(140,214,255,0.62);
 }
 .slm .sl-cards-ratings .sl-rate-easy {
   background:linear-gradient(145deg, rgba(74,222,128,0.17), rgba(34,197,94,0.065));

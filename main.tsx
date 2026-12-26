@@ -11,7 +11,7 @@ import LearningPath from './LearningPath'
 import Mission,{skills as modules,icons as exerciseIcons} from './Mission'
 import Stories from './Stories'
 import LevelTest,{levelLabels} from './LevelTest'
-import {clearLangSessionCaches,missionSizesForGoal} from './lessons'
+import {clearLangSessionCaches,DEFAULT_RETENTION,missionSizesForGoal,type SrsRetention} from './lessons'
 import {
   formatGreeting,
   profileDisplayName,
@@ -497,6 +497,41 @@ function App(){
    <div className="drawer-section">
     <h3>Meta diária</h3>
     {plans}
+   </div>
+
+   <div className="drawer-section">
+    <h3>Repetição Espaçada (FSRS)</h3>
+    <p className="cloud-muted">Retenção alvo (padrão científico: 90%)</p>
+    <div className="choices">
+     {([
+      [0.85,'85% Leve'],
+      [0.9,'90% Padrão'],
+      [0.92,'92% Intensivo'],
+     ] as [SrsRetention,string][]).map(([val,lbl])=>(
+      <button key={val} type="button" aria-pressed={(c.srs?.retention??DEFAULT_RETENTION)===val} onClick={()=>{
+       patch({srs:{...(c.srs??{retention:DEFAULT_RETENTION}),retention:val}})
+      }}>{lbl}</button>
+     ))}
+    </div>
+    <p className="cloud-muted" style={{marginTop:12}}>Cartões novos por sessão</p>
+    <div className="choices">
+     {([
+      [undefined,'Auto'],
+      [5,'5'],
+      [10,'10'],
+      [15,'15'],
+      [20,'20'],
+     ] as [number|undefined,string][]).map(([val,lbl])=>(
+      <button key={lbl} type="button" aria-pressed={c.srs?.newPerDay===val} onClick={()=>{
+       const nextSrs={retention:c.srs?.retention??DEFAULT_RETENTION,...(val!==undefined?{newPerDay:val}:{})}
+       patch({srs:nextSrs})
+       try{
+        localStorage.removeItem(`still:practice-v1:${lang}:mission:0`)
+        localStorage.removeItem(`still:practice-v1:${lang}:solo:0`)
+       }catch{/* ignore */}
+      }}>{lbl}</button>
+     ))}
+    </div>
    </div>
 
    {!pwa.installed&&<div className="drawer-section">

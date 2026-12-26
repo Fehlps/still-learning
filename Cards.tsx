@@ -7,6 +7,7 @@ import {
   getCachedEnglishCatalog,
   isEnglishCatalogLoaded,
   loadEnglishCatalog,
+  readSrsSettings,
   readSrsStore,
   recordSrsForSession,
   selectVocabSession,
@@ -193,13 +194,14 @@ function Practice({ lang, storageKey, onDone, label, kicker, sessionSize = SESSI
 
   function rate(rating: Rating) {
     if (!card) return
-    const { recordedWords: nextRecorded } = recordSrsForSession(lang, card.word, rating, recordedWords)
+    const { retention } = readSrsSettings(lang)
+    const { recordedWords: nextRecorded } = recordSrsForSession(lang, card.word, rating, recordedWords, Date.now(), retention)
     const [, ...rest] = queue
     if (rating === 'again') {
       const insertAt = Math.min(1, rest.length)
       const next = [...rest.slice(0, insertAt), current, ...rest.slice(insertAt)]
       update(next, false, nextRecorded)
-    } else if (rating === 'partial') {
+    } else if (rating === 'hard' || rating === 'partial') {
       update([...rest, current], false, nextRecorded)
     } else {
       update(rest, false, nextRecorded)
@@ -256,15 +258,21 @@ function Practice({ lang, storageKey, onDone, label, kicker, sessionSize = SESSI
   }
 
   const remembered = Math.max(0, cards.length - queue.length)
-  const existingSrs = readSrsStore(lang)[card.word]
+  const srsStore = readSrsStore(lang)
+  const { retention } = readSrsSettings(lang)
+  const existingSrs = srsStore[card.word]
   const alreadyRecorded = recordedWords.includes(card.word)
-  const againLabel = formatSrsInterval(computeNextSrs(existingSrs, 'again').interval)
-  const partialLabel = alreadyRecorded
+  const againLabel = formatSrsInterval(computeNextSrs(existingSrs, 'again', Date.now(), retention).interval)
+  const hardLabel = alreadyRecorded
     ? 'Rever na sessão'
-    : formatSrsInterval(computeNextSrs(existingSrs, 'partial').interval)
+    : formatSrsInterval(computeNextSrs(existingSrs, 'hard', Date.now(), retention).interval)
+  const goodLabel = alreadyRecorded
+    ? formatSrsInterval(existingSrs?.interval ?? 1)
+    : formatSrsInterval(computeNextSrs(existingSrs, 'good', Date.now(), retention).interval)
   const easyLabel = alreadyRecorded
     ? formatSrsInterval(existingSrs?.interval ?? 1)
-    : formatSrsInterval(computeNextSrs(existingSrs, 'easy').interval)
+    : formatSrsInterval(computeNextSrs(existingSrs, 'easy', Date.now(), retention).interval)
+  const isReviewCard = Boolean(existingSrs && existingSrs.reps > 0)
   const imageFailed = Boolean(card.imageUrl && failedImages[card.imageUrl])
 
   return (
@@ -272,7 +280,12 @@ function Practice({ lang, storageKey, onDone, label, kicker, sessionSize = SESSI
       <div className="slm-card">
         <div className="sl-cards-head">
           {kicker}
-          <strong>{remembered} de {cards.length}</strong>
+          <div className="sl-cards-meta">
+            <span className={`sl-cards-tag${isReviewCard ? ' is-review' : ''}`}>
+              {isReviewCard ? 'Revisão' : 'Nova'}
+            </span>
+            <strong>{remembered} de {cards.length}</strong>
+          </div>
         </div>
         <div className="sl-cards-face" lang={lang}>
           {card.imageUrl ? (
@@ -351,12 +364,16 @@ function Practice({ lang, storageKey, onDone, label, kicker, sessionSize = SESSI
                 <b>Não lembro</b>
                 <span>{againLabel}</span>
               </button>
-              <button type="button" className="sl-rate-partial" onClick={() => rate('partial')}>
-                <b>Parcial</b>
-                <span>{partialLabel}</span>
+              <button type="button" className="sl-rate-hard" onClick={() => rate('hard')}>
+                <b>Difícil</b>
+                <span>{hardLabel}</span>
+              </button>
+              <button type="button" className="sl-rate-good" onClick={() => rate('good')}>
+                <b>Bom</b>
+                <span>{goodLabel}</span>
               </button>
               <button type="button" className="sl-rate-easy" onClick={() => rate('easy')}>
-                <b>Lembro</b>
+                <b>Fácil</b>
                 <span>{easyLabel}</span>
               </button>
             </div>

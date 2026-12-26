@@ -1,4 +1,4 @@
-import type { CefrLevel } from './lessons'
+import type { CefrLevel, SrsSettings } from './lessons'
 
 export type Lang = 'en' | 'es'
 export type Log = {
@@ -13,6 +13,7 @@ export type Course = {
   started: boolean
   minutes: number
   level?: CefrLevel
+  srs?: SrsSettings
   log: Log[]
 }
 export type Profile = {

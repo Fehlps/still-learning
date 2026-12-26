@@ -1,8 +1,22 @@
 import { ankiDecks } from './ankiDecks'
+import {
+  DEFAULT_RETENTION,
+  VALID_RETENTIONS,
+  scheduleFsrs,
+  type FsrsGrade,
+  type SrsRetention,
+} from './fsrs'
+
+export { DEFAULT_RETENTION, VALID_RETENTIONS, type SrsRetention }
 
 export type Lang = 'en' | 'es'
-export type Rating = 'again' | 'partial' | 'easy'
+export type Rating = 'again' | 'hard' | 'good' | 'easy' | 'partial'
 export type CefrLevel = 'A1' | 'A2' | 'B1' | 'B2'
+
+export type SrsSettings = {
+  newPerDay?: number
+  retention: SrsRetention
+}
 
 export const CEFR_VOCAB_START: Record<CefrLevel, number> = {
   A1: 0,
@@ -65,6 +79,9 @@ export type SrsRecord = {
   lastRating: Rating
   nextDue: number
   lastReviewed?: number
+  stability?: number
+  difficulty?: number
+  lapses?: number
 }
 
 type Anki4000Data = {
@@ -169,26 +186,40 @@ export function readSrsStore(lang: Lang): Record<string, SrsRecord> {
   }
 }
 
-export function computeNextSrs(prev: SrsRecord | undefined, rating: Rating, now = Date.now()): SrsRecord {
-  const base = prev ?? { reps: 0, interval: 0, ease: 2.5, lastRating: rating, nextDue: now }
-  const day = 86_400_000
-  let reps = base.reps
-  let interval = base.interval
-  let ease = base.ease
-  if (rating === 'again') {
-    reps = 0
-    interval = 0.01
-    ease = Math.max(1.3, Number((ease - 0.2).toFixed(4)))
-  } else if (rating === 'partial') {
-    reps = reps + 1
-    interval = reps === 1 ? 1 : Math.max(1, Math.round(interval * 1.2))
-    ease = Math.max(1.3, Number((ease - 0.1).toFixed(4)))
-  } else {
-    reps = reps + 1
-    interval = reps === 1 ? 3 : Math.max(3, Math.round(interval * ease))
-    ease = Math.min(3.0, Number((ease + 0.1).toFixed(4)))
+function ratingToGrade(rating: Rating): FsrsGrade {
+  if (rating === 'again') return 1
+  if (rating === 'hard' || rating === 'partial') return 2
+  if (rating === 'good') return 3
+  return 4
+}
+
+export function readSrsSettings(lang: Lang): SrsSettings {
+  try {
+    const saved = JSON.parse(localStorage.getItem('still.v1') || 'null')
+    const raw = saved?.[lang]?.srs
+    const retention: SrsRetention =
+      raw && VALID_RETENTIONS.includes(raw.retention) ? raw.retention : DEFAULT_RETENTION
+    const newPerDay =
+      raw && typeof raw.newPerDay === 'number' && Number.isInteger(raw.newPerDay) && raw.newPerDay >= 1 && raw.newPerDay <= 50
+        ? raw.newPerDay
+        : undefined
+    return newPerDay !== undefined ? { retention, newPerDay } : { retention }
+  } catch {
+    return { retention: DEFAULT_RETENTION }
   }
-  return { reps, interval, ease, lastRating: rating, nextDue: now + interval * day, lastReviewed: now }
+}
+
+export function computeNextSrs(
+  prev: SrsRecord | undefined,
+  rating: Rating,
+  now = Date.now(),
+  retention: SrsRetention = DEFAULT_RETENTION,
+): SrsRecord {
+  const out = scheduleFsrs(prev, ratingToGrade(rating), now, retention)
+  return {
+    ...out,
+    lastRating: rating === 'partial' ? 'hard' : rating,
+  }
 }
 
 export function formatSrsInterval(days: number): string {
@@ -201,11 +232,18 @@ export function formatSrsInterval(days: number): string {
   return months === 1 ? '1 mês' : `${months} meses`
 }
 
-export function recordSrs(lang: Lang, word: string, rating: Rating, now = Date.now()) {
+export function recordSrs(
+  lang: Lang,
+  word: string,
+  rating: Rating,
+  now = Date.now(),
+  retention?: SrsRetention,
+) {
   const srsKey = `still:srs-v1:${lang}`
   try {
     const store = readSrsStore(lang)
-    store[word] = computeNextSrs(store[word], rating, now)
+    const targetRetention = retention ?? readSrsSettings(lang).retention
+    store[word] = computeNextSrs(store[word], rating, now, targetRetention)
     localStorage.setItem(srsKey, JSON.stringify(store))
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new Event('still:progress-changed'))
@@ -218,13 +256,31 @@ export function recordSrsForSession(
   word: string,
   rating: Rating,
   recordedWords: string[],
-  now = Date.now()
+  now = Date.now(),
+  retention?: SrsRetention,
 ): { recorded: boolean; recordedWords: string[] } {
   if (recordedWords.includes(word)) {
     return { recorded: false, recordedWords }
   }
-  recordSrs(lang, word, rating, now)
+  recordSrs(lang, word, rating, now, retention)
   return { recorded: true, recordedWords: [...recordedWords, word] }
+}
+
+export function getSrsQueueCounts(
+  catalog: CardItem[],
+  lang: Lang,
+  now = Date.now(),
+): { due: number; studied: number } {
+  const store = readSrsStore(lang)
+  let due = 0
+  let studied = 0
+  for (const c of catalog) {
+    const rec = store[c.word]
+    if (!rec) continue
+    studied++
+    if (rec.nextDue <= now) due++
+  }
+  return { due, studied }
 }
 
 export function readVocabStart(lang: Lang): number {
@@ -242,10 +298,17 @@ function resolveVocabStart(catalogLength: number, lang: Lang, size: number): num
     : 0
 }
 
-export function selectVocabSession(catalog: CardItem[], lang: Lang, size = 6): CardItem[] {
+export function selectVocabSession(
+  catalog: CardItem[],
+  lang: Lang,
+  size = 6,
+  options?: { newLimit?: number; maxReviews?: number },
+): CardItem[] {
   const store = readSrsStore(lang)
   const now = Date.now()
-  const startAt = resolveVocabStart(catalog.length, lang, size)
+  const settings = readSrsSettings(lang)
+  const effectiveNewLimit = options?.newLimit ?? settings.newPerDay
+  const startAt = resolveVocabStart(catalog.length, lang, effectiveNewLimit ?? size)
   const due: CardItem[] = []
   const fresh: CardItem[] = []
   for (let idx = 0; idx < catalog.length; idx++) {
@@ -255,11 +318,19 @@ export function selectVocabSession(catalog: CardItem[], lang: Lang, size = 6): C
     else if (rec.nextDue <= now) due.push(c)
   }
   due.sort((a, b) => (store[a.word]?.nextDue ?? 0) - (store[b.word]?.nextDue ?? 0))
-  const picked = [...due, ...fresh].slice(0, size)
+
+  let picked: CardItem[]
+  if (effectiveNewLimit !== undefined) {
+    const maxReviews = options?.maxReviews ?? Math.max(20, effectiveNewLimit * 2)
+    picked = [...due.slice(0, maxReviews), ...fresh.slice(0, effectiveNewLimit)]
+  } else {
+    picked = [...due, ...fresh].slice(0, size)
+  }
+
   if (picked.length) return picked
   return [...catalog]
     .sort((a, b) => (store[a.word]?.nextDue ?? Infinity) - (store[b.word]?.nextDue ?? Infinity))
-    .slice(0, size)
+    .slice(0, effectiveNewLimit ?? size)
 }
 
 function escapeRegExp(value: string): string {
