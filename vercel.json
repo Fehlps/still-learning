@@ -9,5 +9,11 @@
         { "key": "Permissions-Policy", "value": "microphone=(self)" }
       ]
     }
+  ],
+  "crons": [
+    {
+      "path": "/api/push/cron",
+      "schedule": "0 0,12 * * *"
+    }
   ]
 }

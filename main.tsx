@@ -6,6 +6,8 @@ import '@fontsource-variable/manrope'
 import './style.css'
 import ErrorBoundary from './ErrorBoundary'
 import {InstallBanner,InstallGuideModal,usePwaInstall} from './InstallPrompt'
+import ReminderSection from './ReminderSection'
+import {syncReminderProgress} from './reminders'
 import {playSplash} from './splash'
 import LearningPath from './LearningPath'
 import Mission,{skills as modules,icons as exerciseIcons} from './Mission'
@@ -80,6 +82,10 @@ function App(){
  const menuTriggerRef=useRef<HTMLButtonElement>(null)
  const emailInputRef=useRef<HTMLInputElement>(null)
  const lastFocusedRef=useRef<HTMLElement|null>(null)
+ const navRef=useRef<HTMLElement>(null)
+ const navIndRef=useRef<HTMLSpanElement>(null)
+ const navBlobRef=useRef<HTMLSpanElement>(null)
+ const lastNavTabRef=useRef(-1)
  const dbRef=useRef(db)
  dbRef.current=db
  const hydratedUserIdRef=useRef<string|null>(null)
@@ -90,10 +96,51 @@ function App(){
  const userId=session?.user?.id??null
  const [page,go]=useState(0),[mode,play]=useState<number|null>(null),[modal,show]=useState(''),[date,tick]=useState(day())
 
+ // Deep-link from push notification ("Começar missão" / "Salvar ofensiva")
+ useEffect(()=>{
+  try{
+   const params=new URLSearchParams(window.location.search)
+   if(params.get('start')==='mission'){
+    play(-1)
+    window.history.replaceState({},'',window.location.pathname)
+   }
+  }catch{/* ignore */}
+ },[])
+
  useEffect(()=>{
   try{localStorage.setItem('still.v1',JSON.stringify({...db,lang:'en',theme:'Escuro',cityVersion:1}));setStorageError(false)}
   catch{setStorageError(true)}
  },[db])
+
+ useEffect(()=>{
+  const reducedMotion=()=>typeof window.matchMedia==='function'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  const positionNavIndicator=()=>{
+   const navEl=navRef.current,ind=navIndRef.current
+   if(!navEl||!ind)return
+   const active=navEl.querySelector<HTMLButtonElement>('button[aria-current="page"]')
+   if(!active)return
+   const x=active.offsetLeft,w=active.offsetWidth
+   if(!w)return
+   const changed=lastNavTabRef.current!==-1&&lastNavTabRef.current!==page
+   lastNavTabRef.current=page
+   ind.style.setProperty('--nav-x',x+'px')
+   ind.style.setProperty('--nav-w',String(w))
+   ind.classList.add('is-ready')
+   const blob=navBlobRef.current
+   if(blob&&changed&&!reducedMotion()){
+    blob.classList.remove('liquid')
+    void blob.offsetWidth
+    blob.classList.add('liquid')
+   }
+  }
+  const raf=requestAnimationFrame(positionNavIndicator)
+  window.addEventListener('resize',positionNavIndicator)
+  document.fonts?.ready?.then(positionNavIndicator)
+  return ()=>{
+   cancelAnimationFrame(raf)
+   window.removeEventListener('resize',positionNavIndicator)
+  }
+ },[page,mode,inStoryChat,testingLevel])
 
  // Surface expired/invalid Magic Link callback errors from URL hash or query
  useEffect(()=>{
@@ -318,7 +365,13 @@ function App(){
  </div>
  const week=<section className="week"><div><b>Sua semana</b><small>{streak===0?'Comece sua sequência hoje':streak+' dia'+(streak===1?'':'s')+' em sequência'}</small></div>{['Seg','Ter','Qua','Qui','Sex','Sáb','Dom'].map((v,i)=>{let d=day(i-(new Date().getDay()+6)%7);return <div key={v} role="group" aria-current={d===date?'date':undefined} aria-label={v+', '+Number(d.slice(-2))+(active(d)?', prática concluída':'')} className={d===date?'today':''}><small>{v}</small><span className={active(d)?'hit':''}>{active(d)?<Check size={17}/>:Number(d.slice(-2))}</span></div>})}</section>
 
- return <div className="app" data-theme="Escuro" data-focus={mode!==null||inStoryChat||testingLevel?'true':undefined}>
+ // Sync streak & completed day with Web Push backend when progress changes
+ useEffect(()=>{
+  const lastCompletedDay=c.log.find(l=>l.mode===-1||l.route==='city'||l.route==='story')?.day??null
+  void syncReminderProgress({streak,minutes:c.minutes,lastCompletedDay})
+ },[streak,c.minutes,c.log])
+
+ return <div className="app" data-theme="Escuro" data-focus={mode!==null||inStoryChat||testingLevel?'true':undefined} data-drawer-open={drawerOpen||pwa.guideOpen?'true':undefined}>
  <div className="bg-scene" aria-hidden="true">
   <span className="bg-orb bg-orb-1"/>
   <span className="bg-orb bg-orb-2"/>
@@ -343,7 +396,10 @@ function App(){
 
  <aside>
   <div className="brand"><img src="/still-mark.svg" width="45" height="45" alt=""/>Still Learning</div>
-  <nav aria-label="Principal">{nav.map((label,i)=>{const I=icons[i];return <button key={label} aria-current={i===page?'page':undefined} onClick={()=>{go(i);play(null)}}><I size={22}/>{label}</button>})}</nav>
+  <nav ref={navRef} aria-label="Principal">
+   <span ref={navIndRef} className="nav-indicator" aria-hidden="true"><span ref={navBlobRef} className="pillBlob"/></span>
+   {nav.map((label,i)=>{const I=icons[i];return <button key={label} className={i===page?'active':undefined} aria-current={i===page?'page':undefined} onClick={()=>{go(i);play(null)}}><I size={21}/>{label}</button>})}
+  </nav>
   <button className="profile" onClick={()=>setDrawerOpen(true)}><strong>{profileInitial(name)}</strong><div><b>{profileDisplayName(name)}</b><small>Configurações</small></div><ChevronRight size={17}/></button>
  </aside>
 
@@ -533,6 +589,14 @@ function App(){
      ))}
     </div>
    </div>
+
+   <ReminderSection
+    streak={streak}
+    minutes={c.minutes}
+    lastCompletedDay={c.log.find(l=>l.mode===-1||l.route==='city'||l.route==='story')?.day??null}
+    today={date}
+    onOpenInstallGuide={()=>{setDrawerOpen(false);pwa.setGuideOpen(true)}}
+   />
 
    {!pwa.installed&&<div className="drawer-section">
     <h3>Aplicativo no celular</h3>
