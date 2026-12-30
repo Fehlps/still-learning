@@ -26,10 +26,10 @@ export const CEFR_VOCAB_START: Record<CefrLevel, number> = {
 }
 
 export function missionSizesForGoal(minutes: number): { cards: number; phrases: number; speaking: number } {
-  if (minutes === 5) return { cards: 4, phrases: 2, speaking: 2 }
-  if (minutes === 15) return { cards: 6, phrases: 3, speaking: 2 }
-  if (minutes === 20) return { cards: 10, phrases: 4, speaking: 3 }
-  return { cards: 6, phrases: 3, speaking: 2 }
+  if (minutes === 5) return { cards: 4, phrases: 4, speaking: 4 }
+  if (minutes === 15) return { cards: 6, phrases: 6, speaking: 5 }
+  if (minutes === 20) return { cards: 10, phrases: 8, speaking: 6 }
+  return { cards: 6, phrases: 6, speaking: 5 }
 }
 
 export function clearLangSessionCaches(lang: Lang): void {

@@ -170,7 +170,7 @@ function readOffset(lang:Lang) {
 
 export default function Speaking(props:Props) {
   const offset = readOffset(props.lang)
-  const size = props.sessionSize ?? 2
+  const size = props.sessionSize ?? 4
   const [prompts, setPrompts] = useState(() =>
     buildSpeakingSession(props.lang === 'en' ? getCachedEnglishCatalog() : spanishCatalog, props.lang, offset, size)
   )
@@ -217,8 +217,28 @@ function Practice({lang,storageKey,onDone,label,kicker,prompts,offset,onInteract
     label={safeIdx + 1 < prompts.length ? 'Próxima frase' : label}/>
 }
 
-type Phase = 'idle'|'waiting'|'recording'|'recorded'|'verified'|'nomic'
+type Phase = 'idle'|'waiting'|'recording'|'recorded'|'analyzing'|'verified'|'nomic'
+type AiPronunciationReport = {
+  score: number
+  passed: boolean
+  heard: string
+  words: { word: string; status: 'ok' | 'improve' | 'missing' }[]
+  tipPt: string
+}
 const micError = 'Microfone indisponível. Confira a permissão do navegador ou pratique sem microfone.'
+
+function blobToBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onloadend = () => {
+      const result = String(reader.result || '')
+      const comma = result.indexOf(',')
+      resolve(comma >= 0 ? result.slice(comma + 1) : result)
+    }
+    reader.onerror = () => reject(new Error('read failed'))
+    reader.readAsDataURL(blob)
+  })
+}
 
 function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
   lang:Lang,index:number,total:number,prompt:{title:string,target:string},kicker?:ReactNode,next:()=>void,onInteract:()=>void,label:string
@@ -234,11 +254,14 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
   const [seconds,setSeconds] = useState(0)
   const [url,setUrl] = useState('')
   const [transcript,setTranscript] = useState('')
+  const [aiReport,setAiReport] = useState<AiPronunciationReport|null>(null)
+  const [aiFallbackNote,setAiFallbackNote] = useState('')
   const [waveLive,setWaveLive] = useState(false)
   const recognition = useRef<Recognition|null>(null)
   const rec = useRef<MediaRecorder|null>(null)
   const streamRef = useRef<MediaStream|null>(null)
   const chunksRef = useRef<Blob[]>([])
+  const recordedBlobRef = useRef<Blob|null>(null)
   const mimeTypeRef = useRef('')
   const transcriptRef = useRef('')
   const finalizedRef = useRef(false)
@@ -321,6 +344,9 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
     release()
     setWaveLive(false)
     setUrl('')
+    recordedBlobRef.current = null
+    setAiReport(null)
+    setAiFallbackNote('')
     transcriptRef.current = ''
     setTranscript('')
     setSeconds(0)
@@ -340,7 +366,9 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
     const chunks = chunksRef.current
     chunksRef.current = []
     if(chunks.length) {
-      setUrl(URL.createObjectURL(new Blob(chunks,{type:mimeTypeRef.current || chunks[0].type})))
+      const blob = new Blob(chunks,{type:mimeTypeRef.current || chunks[0].type || 'audio/webm'})
+      recordedBlobRef.current = blob
+      setUrl(URL.createObjectURL(blob))
       setPhase('recorded')
       return
     }
@@ -349,6 +377,46 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
       return
     }
     reset('O áudio ficou vazio. Tente novamente.')
+  }
+
+  async function verifyWithAi() {
+    const blob = recordedBlobRef.current
+    if (!blob) {
+      setPhase('verified')
+      return
+    }
+    setError('')
+    setAiReport(null)
+    setAiFallbackNote('')
+    setPhase('analyzing')
+    try {
+      const audioBase64 = await blobToBase64(blob)
+      const res = await fetch('/api/pronunciation', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          audioBase64,
+          mimeType: blob.type || mimeTypeRef.current || 'audio/webm',
+          target,
+          lang,
+        }),
+      })
+      if (res.ok) {
+        const data = (await res.json()) as AiPronunciationReport
+        setAiReport(data)
+        setPhase('verified')
+        return
+      }
+      const errData = await res.json().catch(() => ({}))
+      if (errData?.code === 'NO_API_KEY') {
+        setAiFallbackNote('A chave GEMINI_API_KEY ainda não foi vinculada no servidor. Exibindo avaliação local enquanto isso.')
+      } else {
+        setAiFallbackNote('Não foi possível consultar a IA agora. Exibindo revisão local.')
+      }
+    } catch {
+      setAiFallbackNote('Sem conexão para validar com a IA agora. Exibindo revisão local.')
+    }
+    setPhase('verified')
   }
 
   function stop() {
@@ -494,10 +562,17 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
 
     <div className="slm-card slm-action-card slm-speaking">
       {error && <p role="alert">{error}</p>}
-      {!Engine && phase !== 'nomic' && (
+      {!hasRecorder && phase !== 'nomic' && (
         <p role="note" className="slm-speech-notice">
-          Reconhecimento automático de voz indisponível neste navegador. Você pode gravar para comparar com o modelo ou praticar sem microfone.
+          Microfone indisponível neste navegador. Você pode praticar ouvindo o modelo abaixo.
         </p>
+      )}
+
+      {phase==='analyzing' && (
+        <div className="slm-ai-loading" role="status" aria-live="polite">
+          <Loader2 className="sl-audio-spin" aria-hidden="true"/>
+          Analisando sua pronúncia com IA…
+        </div>
       )}
 
       {(phase==='recording' || phase==='waiting') && <>
@@ -520,7 +595,7 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
             {phase==='idle'?<><Mic/>Gravar resposta</>:<><RotateCcw/>Regravar resposta</>}
           </button>
           <button type="button" className={phase==='recorded'?'slm-cta slm-full':'slm-secondary-btn slm-full'}
-            disabled={!hasRecording} onClick={()=>setPhase('verified')}>
+            disabled={!hasRecording} onClick={()=>{void verifyWithAi()}}>
             <Check/>Verificar minha fala
           </button>
           {phase==='idle' && (
@@ -533,7 +608,7 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
             </button>
           )}
         </div>
-        <small className="slm-privacy-note">A gravação de até 60 segundos fica neste dispositivo e é apagada ao sair da frase.</small>
+        <small className="slm-privacy-note">O áudio gravado (até 60s) é usado apenas para a IA avaliar sua pronúncia e não fica salvo.</small>
       </>}
 
       {phase==='nomic' && <>
@@ -556,12 +631,26 @@ function Phrase({lang,index,total,prompt,kicker,next,onInteract,label}:{
       {phase==='verified' && <>
         {url && <audio controls src={url} aria-label="Sua gravação"/>}
         <div className="slm-feedback" role="status">
-          {report ? <>
-            <small>Avaliação de pronúncia · {report.score}% de precisão</small>
+          {aiReport ? <>
+            <small>Avaliação por IA · {aiReport.score}% de precisão</small>
+            {aiReport.heard && <b lang={lang}>“{aiReport.heard}”</b>}
+            <strong>{aiReport.passed ? 'Pronúncia aprovada!' : 'Quase lá — vale ajustar alguns sons'}</strong>
+            {aiReport.words.length > 0 && (
+              <div className="slm-ai-words" aria-label="Avaliação palavra por palavra">
+                {aiReport.words.map((w, i) => (
+                  <span key={`${w.word}-${i}`} className={`slm-ai-word ${w.status}`} lang={lang}>{w.word}</span>
+                ))}
+              </div>
+            )}
+            <p className="slm-ai-tip">{aiReport.tipPt}</p>
+          </> : report ? <>
+            {aiFallbackNote && <small>{aiFallbackNote}</small>}
+            <small>Avaliação local · {report.score}% de precisão</small>
             <b lang={lang}>{transcript}</b>
             <strong>{report.feedback.length ? 'Pontos para ajustar' : 'Excelente pronúncia!'}</strong>
             {report.feedback.length>0 && <ul>{report.feedback.map((item,i)=><li key={i}>{item}</li>)}</ul>}
           </> : <>
+            {aiFallbackNote && <small>{aiFallbackNote}</small>}
             <strong>Gravação pronta para revisão</strong>
             <div>Ouça sua gravação acima e compare ritmo e entonação com o áudio modelo.</div>
           </>}

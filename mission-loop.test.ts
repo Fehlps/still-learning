@@ -49,11 +49,11 @@ beforeEach(() => {
 
 describe('Meta Diária sizing (missionSizesForGoal)', () => {
   it('maps 5, 15, and 20 minute goals to their exact Etapa counts and falls back to 15 min', () => {
-    expect(missionSizesForGoal(5)).toEqual({ cards: 4, phrases: 2, speaking: 2 })
-    expect(missionSizesForGoal(15)).toEqual({ cards: 6, phrases: 3, speaking: 2 })
-    expect(missionSizesForGoal(20)).toEqual({ cards: 10, phrases: 4, speaking: 3 })
-    expect(missionSizesForGoal(10)).toEqual({ cards: 6, phrases: 3, speaking: 2 })
-    expect(missionSizesForGoal(0)).toEqual({ cards: 6, phrases: 3, speaking: 2 })
+    expect(missionSizesForGoal(5)).toEqual({ cards: 4, phrases: 4, speaking: 4 })
+    expect(missionSizesForGoal(15)).toEqual({ cards: 6, phrases: 6, speaking: 5 })
+    expect(missionSizesForGoal(20)).toEqual({ cards: 10, phrases: 8, speaking: 6 })
+    expect(missionSizesForGoal(10)).toEqual({ cards: 6, phrases: 6, speaking: 5 })
+    expect(missionSizesForGoal(0)).toEqual({ cards: 6, phrases: 6, speaking: 5 })
   })
 })
 

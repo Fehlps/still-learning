@@ -90,6 +90,13 @@
 .slm .slm-wave {display:flex;align-items:center;justify-content:center;gap:5px;height:48px;padding:8px 14px;border-radius:14px;background:rgba(255,255,255,0.05);border:1px solid var(--glass-border);margin:0 0 8px}
 .slm .slm-wave span {width:4px;height:100%;border-radius:999px;background:var(--accent);transform:scaleY(.16);transform-origin:center;transition:transform 70ms linear}
 .slm .slm-wave-idle span {animation:slm-wave-pulse 1.1s ease-in-out infinite;animation-delay:calc(var(--i) * 55ms)}
+.slm .slm-ai-words {display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.slm .slm-ai-word {padding:3px 9px;border-radius:999px;font-size:13px;font-weight:700;border:1px solid var(--glass-border)}
+.slm .slm-ai-word.ok {background:rgba(134,239,172,.12);border-color:rgba(134,239,172,.32);color:#86efac}
+.slm .slm-ai-word.improve {background:rgba(251,191,36,.14);border-color:rgba(251,191,36,.34);color:#fcd34d}
+.slm .slm-ai-word.missing {background:rgba(252,165,165,.14);border-color:rgba(252,165,165,.34);color:#fca5a5;text-decoration:line-through}
+.slm .slm-ai-tip {margin:6px 0 0;font-size:13.5px;line-height:1.48;color:var(--ink)}
+.slm .slm-ai-loading {display:flex;align-items:center;justify-content:center;gap:10px;padding:16px;border-radius:14px;background:rgba(140,214,255,.08);border:1px solid rgba(140,214,255,.26);color:var(--accent);font-size:14px;font-weight:700}
 @keyframes slm-wave-pulse {
   0%,100% {transform:scaleY(.18)}
   50% {transform:scaleY(.72)}

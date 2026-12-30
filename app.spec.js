@@ -144,17 +144,29 @@ test('menu de configurações prende e restaura foco, e layout mobile 320px não
   await expect(menuBtn).toBeFocused()
 })
 
-async function solvePhrase(p) {
-  const bankButtons = p.locator('.slp-bank button')
-  const count = await bankButtons.count()
-  for (let i = 0; i < count; i++) {
-    await bankButtons.nth(i).click()
+async function completeAllPhrases(p) {
+  const knownAnswers = new Map()
+  for (let guard = 0; guard < 16; guard++) {
+    const promptText = (await p.locator('.slp h2').textContent())?.trim() || ''
+    const saved = knownAnswers.get(promptText)
+    if (saved) {
+      await p.locator('.slp-bank button', { hasText: new RegExp(`^${saved.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`) }).first().click()
+    } else {
+      await p.locator('.slp-bank button').first().click()
+    }
     await p.getByRole('button', { name: 'Verificar' }).click()
     const passed = await p.getByText('Isso mesmo!').isVisible()
-    if (passed) return
-    await p.getByRole('button', { name: 'Refazer a partir daqui' }).click()
+    if (!passed) {
+      const reveal = (await p.locator('.slp-answer-reveal b').textContent())?.trim()
+      if (reveal) knownAnswers.set(promptText, reveal)
+      await expect(p.locator('.slp-mistakes')).toBeVisible()
+    }
+    const nextBtn = p.locator('.slp .slm-cta')
+    const btnText = (await nextBtn.textContent())?.trim() || ''
+    await nextBtn.click()
+    if (passed && btnText.includes('Continuar')) return
   }
-  throw new Error('Could not solve phrase from word bank')
+  throw new Error('Could not finish phrases step within guard limit')
 }
 
 test('conclusão completa da Missão Diária em 3 etapas com Fala sem microfone, registro no Diário e estado de repetição', async ({ page: p }) => {
@@ -167,20 +179,16 @@ test('conclusão completa da Missão Diária em 3 etapas com Fala sem microfone,
   await click(p, 'Continuar')
   await step(p, 1)
 
-  // Etapa 2: Frases (2 frases na meta padrão de 5 min)
+  // Etapa 2: Frases (4 frases na meta padrão de 5 min, com contagem de erros e repetição ao final)
   await p.getByRole('button', { name: /Frases: Continuar missão/i }).click()
-  await expect(p.locator('.slp-head')).toContainText('Frase 1 de 2')
-  await solvePhrase(p)
-  await p.getByRole('button', { name: 'Próxima frase' }).click()
-  await expect(p.locator('.slp-head')).toContainText('Frase 2 de 2')
-  await solvePhrase(p)
-  await click(p, 'Continuar')
+  await expect(p.locator('.slp-head')).toContainText('Frase 1 de 4')
+  await completeAllPhrases(p)
   await step(p, 2)
 
-  // Etapa 3: Fala (2 frases com fallback sem microfone)
+  // Etapa 3: Fala (4 frases na meta padrão de 5 min com fallback sem microfone)
   await p.getByRole('button', { name: /Fala: Continuar missão/i }).click()
-  for (let i = 1; i <= 2; i++) {
-    await expect(p.locator('.slm-speak-top')).toContainText(`Frase ${i} de 2`)
+  for (let i = 1; i <= 4; i++) {
+    await expect(p.locator('.slm-speak-top')).toContainText(`Frase ${i} de 4`)
     await p.getByRole('button', { name: 'Praticar sem microfone' }).click()
     await expect(p.locator('.slm-nomic-box')).toBeVisible()
     await p.getByRole('button', { name: 'Ouvi e repeti em voz alta' }).click()
